@@ -4,8 +4,6 @@ set -euo pipefail
 # Plugin config arrives as env vars: BUILDKITE_PLUGIN_<REPO_NAME>_<PROPERTY>.
 # This template assumes the repo is named "example-bash-buildkite-plugin",
 # so the prefix is BUILDKITE_PLUGIN_EXAMPLE_BASH_.
-PREFIX_ENV="BUILDKITE_PLUGIN_EXAMPLE_BASH"
-
 message="${BUILDKITE_PLUGIN_EXAMPLE_BASH_MESSAGE:-}"
 prefix="${BUILDKITE_PLUGIN_EXAMPLE_BASH_PREFIX:-[example]}"
 uppercase="${BUILDKITE_PLUGIN_EXAMPLE_BASH_UPPERCASE:-false}"
