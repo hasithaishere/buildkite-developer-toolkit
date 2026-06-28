@@ -1,0 +1,14 @@
+# Local testing harness for the plugin.
+#   docker-compose run --rm tests   # run the bats suite
+#   docker-compose run --rm lint    # lint plugin.yml + README
+services:
+  tests:
+    image: buildkite/plugin-tester:latest
+    volumes:
+      - ".:/plugin:ro"
+
+  lint:
+    image: buildkite/plugin-linter:latest
+    command: ["--id", "your-org/example-bash"]
+    volumes:
+      - ".:/plugin:ro"

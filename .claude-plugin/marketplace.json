@@ -1,0 +1,15 @@
+{
+  "name": "buildkite-developer-toolkit",
+  "description": "Buildkite plugin development and pipeline engineering skills for Claude Code.",
+  "owner": {
+    "name": "Hasitha",
+    "email": "hasitha@rocketbots.io"
+  },
+  "plugins": [
+    {
+      "name": "buildkite-developer-toolkit",
+      "source": "./",
+      "description": "Skills for building Buildkite plugins and designing dynamic, secure pipelines."
+    }
+  ]
+}

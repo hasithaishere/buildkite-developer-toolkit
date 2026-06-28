@@ -1,0 +1,23 @@
+name: Example Docker
+description: Runs the step command inside a configurable container image.
+author: https://github.com/your-org
+requirements:
+  - bash
+  - docker
+configuration:
+  properties:
+    image:
+      type: string
+      description: Container image to run the command in.
+    workdir:
+      type: string
+      description: Working directory inside the container.
+      default: /workdir
+    environment:
+      type: array
+      description: Extra environment variables to pass through (NAME or NAME=value).
+      items:
+        type: string
+  required:
+    - image
+  additionalProperties: false

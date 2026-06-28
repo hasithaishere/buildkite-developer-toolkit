@@ -1,2 +1,116 @@
-# buildkite-developer-toolkit
-A Claude AI plugin and reusable skills toolkit for engineering custom Buildkite plugins and designing scalable dynamic pipelines.
+# Buildkite Developer Toolkit
+
+A Claude Code **plugin** that bundles a focused set of **skills** for working
+with Buildkite — for both **plugin developers** (writing custom Buildkite
+plugins) and **DevOps/platform engineers** (designing, setting up, validating,
+and debugging pipelines).
+
+The skills are grounded in the official Buildkite documentation and are built to
+**stay accurate**: version-sensitive details are verified at runtime via
+documentation search and (optionally) the live Buildkite MCP server.
+
+## What's inside
+
+| Skill | For | What it does |
+|-------|-----|--------------|
+| `buildkite-plugin-bootstrap` | Plugin devs | Scaffolds a complete new plugin repo (plugin.yml, hooks, Bats tests, CI) via an executable generator. |
+| `buildkite-plugin-dev` | Plugin devs | Env-var mapping, hook architecture/order, `plugin.yml` schema; Bash **and** Docker plugin templates. |
+| `buildkite-plugin-testing` | Plugin devs | Bats tests, `plugin-tester`/`plugin-linter`, shellcheck, command stubbing, plugin CI. |
+| `pipeline-architecture` | DevOps | Dynamic pipelines, DAGs (`depends_on`/`key`), matrix, groups, retries, concurrency, queues; **validation with `--dry-run`**. |
+| `pipeline-security` | DevOps | Secrets handling, OIDC federation, plugin pinning, agent hardening, untrusted-PR safety. |
+| `buildkite-mcp-debugging` | Both | Inspect live builds/logs via the Buildkite MCP server; real-time docs verification. |
+
+Each skill bundles `reference/` deep-dives and `templates/` you can copy.
+
+## Install
+
+This repo is a Claude Code plugin distributed via its own marketplace.
+
+```text
+# In Claude Code:
+/plugin marketplace add hasithaishere/buildkite-developer-toolkit
+/plugin install buildkite-developer-toolkit@buildkite-developer-toolkit
+```
+
+Or test it locally without installing:
+
+```bash
+claude --plugin-dir /path/to/buildkite-developer-toolkit
+```
+
+Once enabled, the skills activate automatically when your prompt matches their
+descriptions (e.g. "write a Buildkite plugin", "design a pipeline", "why did my
+build fail"). You can also invoke the bootstrap skill directly:
+
+```text
+/buildkite-developer-toolkit:buildkite-plugin-bootstrap my-plugin bash
+```
+
+## Quick starts
+
+**Bootstrap a new plugin**
+```text
+Ask Claude: "Bootstrap a new Buildkite plugin called slack-notify in bash."
+```
+…or run the generator directly:
+```bash
+bash skills/buildkite-plugin-bootstrap/scripts/scaffold.sh slack-notify bash
+```
+
+**Design + validate a pipeline**
+```text
+Ask Claude: "Design a Buildkite pipeline that builds, tests in a matrix, scans
+for security, then deploys to prod behind an approval — and validate it."
+```
+Validation uses:
+```bash
+buildkite-agent pipeline upload .buildkite/pipeline.yml --dry-run
+```
+
+## Connecting the Buildkite MCP server (optional)
+
+The plugin is **skills-only by default and ships no credentials.** To let Claude
+read your real builds and logs, add the remote Buildkite MCP server once:
+
+```bash
+# Read-only is recommended for debugging:
+claude mcp add --transport http buildkite-ro https://mcp.buildkite.com/mcp/readonly \
+  --header "X-Buildkite-Toolsets: user,pipelines,builds,agents"
+
+# Full access (create/update pipelines, trigger builds):
+claude mcp add --transport http buildkite https://mcp.buildkite.com/mcp
+```
+
+The remote server authenticates via Buildkite's OAuth flow on first use. A
+ready-to-copy `.mcp.json.example` is included if you prefer project-level config.
+
+## Accuracy & verification
+
+These skills were written against the official Buildkite docs and validated
+(YAML parses, shell passes syntax checks, the scaffolder runs end-to-end). Because
+Buildkite evolves, the skills instruct Claude to **verify version-sensitive
+details at runtime** against `buildkite.com/docs`. Treat example plugin version
+tags (e.g. `docker#v5.11.0`) as placeholders — pin to current stable tags.
+
+## Repository layout
+
+```
+buildkite-developer-toolkit/
+├── .claude-plugin/
+│   ├── plugin.json          # plugin manifest
+│   └── marketplace.json     # makes it installable
+├── skills/
+│   ├── buildkite-plugin-bootstrap/   (SKILL.md + scripts/scaffold.sh)
+│   ├── buildkite-plugin-dev/         (SKILL.md + reference/ + templates/)
+│   ├── buildkite-plugin-testing/     (SKILL.md)
+│   ├── pipeline-architecture/        (SKILL.md + reference/ + templates/)
+│   ├── pipeline-security/            (SKILL.md)
+│   └── buildkite-mcp-debugging/      (SKILL.md)
+├── .mcp.json.example        # optional MCP wiring (no secrets bundled)
+├── README.md
+└── LICENSE
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -1,0 +1,26 @@
+# Fan out from one pipeline to downstream pipelines using trigger steps.
+steps:
+  - label: ":hammer: build artifact"
+    key: "build"
+    command: "make build && buildkite-agent artifact upload dist/app.tar.gz"
+    agents: { queue: "docker" }
+
+  - trigger: "deploy-staging"          # slug of the downstream pipeline
+    label: ":rocket: deploy staging"
+    key: "deploy-staging"
+    depends_on: "build"
+    build:
+      message: "Deploy ${BUILDKITE_COMMIT} from ${BUILDKITE_PIPELINE_SLUG}"
+      commit: "${BUILDKITE_COMMIT}"
+      branch: "${BUILDKITE_BRANCH}"
+      env:
+        UPSTREAM_BUILD: "${BUILDKITE_BUILD_NUMBER}"
+    # async: true   # don't wait for the triggered build to finish
+
+  - trigger: "deploy-production"
+    label: ":rocket: deploy prod"
+    depends_on: "deploy-staging"
+    branches: "main"
+    build:
+      commit: "${BUILDKITE_COMMIT}"
+      branch: "${BUILDKITE_BRANCH}"
