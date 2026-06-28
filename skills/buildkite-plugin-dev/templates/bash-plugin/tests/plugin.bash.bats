@@ -48,3 +48,8 @@ setup() {
   run in_array "z" "a" "b" "c"
   [ "$status" -ne 0 ]
 }
+
+@test "is_true accepts true/on/1 and rejects others" {
+  for v in true on 1; do run is_true "$v"; [ "$status" -eq 0 ]; done
+  for v in false off 0 "" yes maybe; do run is_true "$v"; [ "$status" -ne 0 ]; done
+}

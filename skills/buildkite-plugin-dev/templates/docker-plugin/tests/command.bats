@@ -1,15 +1,11 @@
 #!/usr/bin/env bats
 
-# These tests stub `docker` so they run without a real daemon.
-# The plugin-tester image puts test stubs ahead of real binaries on PATH.
+# These tests stub `docker` so they run without a real daemon. The stub echoes
+# its arguments, which we assert against.
 
 setup() {
   export BUILDKITE_BUILD_CHECKOUT_PATH="/work"
   export BUILDKITE_COMMAND="echo hi"
-}
-
-stub_docker() {
-  # Create a fake docker on PATH that echoes its args.
   STUB_DIR="$(mktemp -d)"
   cat > "${STUB_DIR}/docker" <<'EOF'
 #!/bin/bash
@@ -29,20 +25,19 @@ teardown() {
   [[ "$output" == *"'image' is required"* ]]
 }
 
-@test "invokes docker run with the image and command" {
-  stub_docker
+@test "runs docker with image, workdir volume and command" {
   export BUILDKITE_PLUGIN_EXAMPLE_DOCKER_IMAGE="alpine:3"
 
   run "$PWD/hooks/command"
 
   [ "$status" -eq 0 ]
-  [[ "$output" == *"docker run"* ]]
-  [[ "$output" == *"alpine:3"* ]]
-  [[ "$output" == *"echo hi"* ]]
+  [[ "$output" == *"docker run --rm"* ]]
+  [[ "$output" == *"--volume /work:/workdir"* ]]
+  [[ "$output" == *"--workdir /workdir"* ]]
+  [[ "$output" == *"alpine:3 /bin/sh -c echo hi"* ]]
 }
 
 @test "passes through environment array entries" {
-  stub_docker
   export BUILDKITE_PLUGIN_EXAMPLE_DOCKER_IMAGE="alpine:3"
   export BUILDKITE_PLUGIN_EXAMPLE_DOCKER_ENVIRONMENT_0="FOO=1"
   export BUILDKITE_PLUGIN_EXAMPLE_DOCKER_ENVIRONMENT_1="BAR=2"
@@ -52,4 +47,35 @@ teardown() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"--env FOO=1"* ]]
   [[ "$output" == *"--env BAR=2"* ]]
+}
+
+@test "propagate-uid-gid adds --user with numeric ids" {
+  export BUILDKITE_PLUGIN_EXAMPLE_DOCKER_IMAGE="alpine:3"
+  export BUILDKITE_PLUGIN_EXAMPLE_DOCKER_PROPAGATE_UID_GID="true"
+
+  run "$PWD/hooks/command"
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"--user $(id -u):$(id -g)"* ]]
+}
+
+@test "rejects setting both user and propagate-uid-gid" {
+  export BUILDKITE_PLUGIN_EXAMPLE_DOCKER_IMAGE="alpine:3"
+  export BUILDKITE_PLUGIN_EXAMPLE_DOCKER_USER="1000:1000"
+  export BUILDKITE_PLUGIN_EXAMPLE_DOCKER_PROPAGATE_UID_GID="true"
+
+  run "$PWD/hooks/command"
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"not both"* ]]
+}
+
+@test "tty is off by default and opt-in works" {
+  export BUILDKITE_PLUGIN_EXAMPLE_DOCKER_IMAGE="alpine:3"
+  run "$PWD/hooks/command"
+  [[ "$output" != *"--tty"* ]]
+
+  export BUILDKITE_PLUGIN_EXAMPLE_DOCKER_TTY="true"
+  run "$PWD/hooks/command"
+  [[ "$output" == *"--tty"* ]]
 }

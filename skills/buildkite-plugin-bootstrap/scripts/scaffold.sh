@@ -168,6 +168,9 @@ in_array() {
   for e in "${@:2}"; do [[ "$e" == "$1" ]] && return 0; done
   return 1
 }
+
+# Truthiness using the buildkite-plugins convention (true/on/1).
+is_true() { [[ "${1:-}" =~ ^(true|on|1)$ ]]; }
 LIB
 elif [[ "$STYLE" == "docker" ]]; then
 cat > "$TARGET/hooks/command" <<HOOK

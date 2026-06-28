@@ -79,3 +79,9 @@ in_array() {
   for e in "${@:2}"; do [[ "$e" == "$1" ]] && return 0; done
   return 1
 }
+
+# Truthiness test using the buildkite-plugins convention (true/on/1).
+# usage: is_true "$(plugin_read_config DEBUG false)" && set -x
+is_true() {
+  [[ "${1:-}" =~ ^(true|on|1)$ ]]
+}

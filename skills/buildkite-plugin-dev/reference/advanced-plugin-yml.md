@@ -22,6 +22,17 @@ configuration:
 The agent flattens both forms into `BUILDKITE_PLUGIN_<NAME>_ENV_*` — handle both
 shapes in code (array → `_0`,`_1`; object → `_<KEY>`).
 
+Real examples from `docker-buildkite-plugin`: `mount-ssh-agent` accepts a
+**boolean or string** (enable, or a specific socket path), and `shell` accepts a
+**boolean or array** (disable, or a custom shell + args). Model these with
+`oneOf` so the linter accepts both forms:
+```yaml
+    mount-ssh-agent:
+      oneOf: [{ type: boolean }, { type: string }]
+    shell:
+      oneOf: [{ type: boolean }, { type: array, items: { type: string } }]
+```
+
 ## 2. Open-ended sub-objects with `additionalProperties`
 
 `agents` accepts `queue` plus arbitrary metadata tags. Allow the known key and

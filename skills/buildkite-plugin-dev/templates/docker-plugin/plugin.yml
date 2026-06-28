@@ -13,6 +13,17 @@ configuration:
       type: string
       description: Working directory inside the container.
       default: /workdir
+    user:
+      type: string
+      description: Run as this user (mutually exclusive with propagate-uid-gid).
+    propagate-uid-gid:
+      type: boolean
+      description: Run as the host agent's uid:gid so created files aren't root-owned.
+      default: false
+    tty:
+      type: boolean
+      description: Allocate a TTY (off by default; CI has no terminal).
+      default: false
     environment:
       type: array
       description: Extra environment variables to pass through (NAME or NAME=value).

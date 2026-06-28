@@ -104,7 +104,9 @@ they reflect how the Buildkite agent actually loads and runs plugins.
 - `templates/bash-plugin/` — a Bash hook plugin that sources reusable
   `lib/plugin.bash` helpers (`plugin_read_config`, `plugin_read_list`,
   `in_array`, ...) with unit tests for them.
-- `templates/docker-plugin/` — a plugin that wraps a command in a container.
+- `templates/docker-plugin/` — wraps a command in a container; showcases the
+  `args+=()` builder, `is_true`, UID/GID propagation, and mutual-exclusivity
+  validation.
 - `templates/go-plugin/` — a compiled Go plugin: downloader-shim hook,
   `main.go` + tests, `go.mod`, `.goreleaser.yml` (verified: `go test` +
   `shellcheck` pass).
@@ -118,5 +120,8 @@ they reflect how the Buildkite agent actually loads and runs plugins.
 - `reference/bash-plugin-structure.md` — `lib/` helpers + `commands/`
   sub-command dispatch + retries/env-propagation/cross-platform, distilled from
   docker-compose-buildkite-plugin.
+- `reference/building-commands.md` — the `args+=()` command builder, the
+  `is_true` boolean convention, mutual-exclusivity checks, and UID/GID + env
+  propagation, distilled from docker-buildkite-plugin.
 - `reference/compiled-binary-plugins.md` — the Go downloader-shim + GoReleaser
   pattern, distilled from production plugins like monorepo-diff.
