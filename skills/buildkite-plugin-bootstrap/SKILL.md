@@ -7,7 +7,7 @@ description: >-
   bootstrap a new Buildkite plugin", "scaffold a plugin", or needs the initial
   plugin file structure generated for them.
 user-invocable: true
-argument-hint: <plugin-name> [bash|docker|go]
+argument-hint: <plugin-name> [bash|docker|go|container]
 allowed-tools: Read, Write, Edit, Bash
 ---
 
@@ -22,7 +22,7 @@ There is an executable scaffolder at `scripts/scaffold.sh`. Invoke it with the
 plugin's short name (without the `-buildkite-plugin` suffix) and a style:
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/scaffold.sh" <plugin-name> <bash|docker|go> [target-dir]
+bash "${CLAUDE_SKILL_DIR}/scripts/scaffold.sh" <plugin-name> <bash|docker|go|container> [target-dir]
 ```
 
 Examples:
@@ -30,7 +30,15 @@ Examples:
 bash "${CLAUDE_SKILL_DIR}/scripts/scaffold.sh" slack-notify bash ./slack-notify-buildkite-plugin
 bash "${CLAUDE_SKILL_DIR}/scripts/scaffold.sh" run-in-docker docker
 bash "${CLAUDE_SKILL_DIR}/scripts/scaffold.sh" metrics-reporter go
+bash "${CLAUDE_SKILL_DIR}/scripts/scaffold.sh" test-report container
 ```
+
+The four styles:
+- **bash** — host-side hook + reusable `lib/plugin.bash` helpers.
+- **docker** — wrap the user's command in a container.
+- **go** — compiled binary + downloader-shim hook + GoReleaser.
+- **container** — package the plugin's own tool as a Docker image; the hook runs
+  it and passes agent creds in (Dockerfile + `bin/run` + wrapper).
 
 If `target-dir` is omitted it defaults to `<plugin-name>-buildkite-plugin` in
 the current directory. The script:
@@ -38,6 +46,8 @@ the current directory. The script:
   `docker-compose.yml`, `README.md`, `LICENSE`, `.gitignore`);
 - for `go`, also emits `main.go` + `main_test.go`, `go.mod`, and
   `.goreleaser.yml`, plus a downloader-shim `hooks/command`;
+- for `container`, also emits a `Dockerfile` and `bin/run`, with a
+  credential-passing wrapper `hooks/command`;
 - computes the correct `BUILDKITE_PLUGIN_<NAME>_*` env-var prefix from the name
   and wires it into the hook/binary + tests so they match;
 - makes hook scripts executable;

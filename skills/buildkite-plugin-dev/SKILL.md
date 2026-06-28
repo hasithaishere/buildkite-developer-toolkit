@@ -62,7 +62,7 @@ they reflect how the Buildkite agent actually loads and runs plugins.
 | **Bash** | Lightweight host-side logic; export vars, wrap a command. | `templates/bash-plugin/` |
 | **Docker** | You need to isolate tooling / run the command in a container. | `templates/docker-plugin/` |
 | **Compiled (Go)** | Non-trivial logic (parsing, generating pipelines, network) that deserves real tests. The hook is a thin shim that downloads a released binary. This is what the most-skilled plugins (e.g. monorepo-diff) do. | `templates/go-plugin/` + `reference/compiled-binary-plugins.md` |
-| **Containerized tool** | The plugin *is* a program in a runtime you don't want on every agent (Ruby/Python/Node). The hook `docker run`s a published image; pass agent creds in so it can annotate. (e.g. test-summary) | `reference/containerized-tool-plugins.md` |
+| **Containerized tool** | The plugin *is* a program in a runtime you don't want on every agent (Ruby/Python/Node). The hook `docker run`s a published image; pass agent creds in so it can annotate. (e.g. test-summary) | `templates/containerized-tool-plugin/` + `reference/containerized-tool-plugins.md` |
 
 > "Docker" above means **wrap the user's command** in a container. "Containerized
 > tool" means **ship the plugin's own logic** as an image — different things.
@@ -114,6 +114,9 @@ they reflect how the Buildkite agent actually loads and runs plugins.
 - `templates/go-plugin/` — a compiled Go plugin: downloader-shim hook,
   `main.go` + tests, `go.mod`, `.goreleaser.yml` (verified: `go test` +
   `shellcheck` pass).
+- `templates/containerized-tool-plugin/` — a plugin packaged as its own Docker
+  image: `Dockerfile`, `bin/run` tool, and a credential-passing wrapper hook
+  with `run-without-docker` + non-fatal handling (verified: bats + shellcheck).
 
 ## References (load only when needed)
 - `reference/plugin-yml-schema.md` — `plugin.yml` field-by-field.

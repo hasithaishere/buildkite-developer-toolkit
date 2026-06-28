@@ -57,6 +57,7 @@ Ask Claude: "Bootstrap a new Buildkite plugin called slack-notify in bash."
 bash skills/buildkite-plugin-bootstrap/scripts/scaffold.sh slack-notify   bash
 bash skills/buildkite-plugin-bootstrap/scripts/scaffold.sh run-in-docker  docker
 bash skills/buildkite-plugin-bootstrap/scripts/scaffold.sh metrics-report go    # compiled binary + GoReleaser
+bash skills/buildkite-plugin-bootstrap/scripts/scaffold.sh test-report   container  # plugin packaged as a Docker image
 ```
 
 The **Go** style mirrors how the most-skilled production plugins (e.g.

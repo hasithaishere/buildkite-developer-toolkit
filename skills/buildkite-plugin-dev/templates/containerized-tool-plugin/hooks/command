@@ -1,0 +1,50 @@
+#!/bin/bash
+set -euo pipefail
+
+# Wrapper hook for a plugin packaged as its own Docker image (the test-summary
+# model). All real logic lives in bin/run, baked into the image. This hook just
+# runs the image, passing the agent credentials in so the tool can call
+# buildkite-agent (annotate/artifact). Repo assumed "example-report-buildkite-plugin"
+# -> prefix EXAMPLE_REPORT.
+
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+is_true() { [[ "${1:-}" =~ ^(true|on|1)$ ]]; }
+
+# shellcheck disable=SC2034  # referenced via -e <name> below
+PLUGIN_PREFIX="BUILDKITE_PLUGIN_EXAMPLE_REPORT"
+
+fail_on_error="${BUILDKITE_PLUGIN_EXAMPLE_REPORT_FAIL_ON_ERROR:-false}"
+run_without_docker="${BUILDKITE_PLUGIN_EXAMPLE_REPORT_RUN_WITHOUT_DOCKER:-false}"
+# Pin the image to the plugin's released version (never :latest in CI).
+image="${BUILDKITE_PLUGIN_EXAMPLE_REPORT_IMAGE:-your-org/example-report-buildkite-plugin:${PLUGIN_VERSION:-v0.1.0}}"
+
+run_tool() {
+  if is_true "$run_without_docker"; then
+    # Escape hatch for agents without Docker (the tool must be on PATH/in bin/).
+    "$DIR/../bin/run"
+  else
+    docker run --rm \
+      -e BUILDKITE_BUILD_ID -e BUILDKITE_JOB_ID -e BUILDKITE_PLUGINS \
+      -e BUILDKITE_AGENT_ID -e BUILDKITE_AGENT_ACCESS_TOKEN -e BUILDKITE_AGENT_ENDPOINT \
+      -e HTTP_PROXY -e HTTPS_PROXY \
+      -e "BUILDKITE_PLUGIN_EXAMPLE_REPORT_MESSAGE" \
+      "$image"
+  fi
+}
+
+# Reporting plugins should be non-fatal by default: a broken report shouldn't
+# fail the build unless the user opts in with fail-on-error.
+if run_tool; then
+  status=0
+else
+  status=$?
+fi
+
+if [[ "$status" -eq 0 ]]; then
+  exit 0
+elif is_true "$fail_on_error"; then
+  exit "$status"
+else
+  echo "~~~ example-report: tool exited ${status}; fail-on-error is off, continuing"
+  exit 0
+fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scaffold a new Buildkite plugin repository.
-# Usage: scaffold.sh <plugin-name> <bash|docker|go> [target-dir]
+# Usage: scaffold.sh <plugin-name> <bash|docker|go|container> [target-dir]
 set -euo pipefail
 
 NAME="${1:-}"
@@ -8,13 +8,13 @@ STYLE="${2:-bash}"
 TARGET="${3:-}"
 
 if [[ -z "$NAME" ]]; then
-  echo "usage: scaffold.sh <plugin-name> <bash|docker|go> [target-dir]" >&2
+  echo "usage: scaffold.sh <plugin-name> <bash|docker|go|container> [target-dir]" >&2
   exit 1
 fi
-if [[ "$STYLE" != "bash" && "$STYLE" != "docker" && "$STYLE" != "go" ]]; then
-  echo "error: style must be 'bash', 'docker', or 'go' (got '$STYLE')" >&2
-  exit 1
-fi
+case "$STYLE" in
+  bash | docker | go | container) ;;
+  *) echo "error: style must be bash|docker|go|container (got '$STYLE')" >&2; exit 1 ;;
+esac
 
 # Strip a trailing -buildkite-plugin if the user included it.
 NAME="${NAME%-buildkite-plugin}"
@@ -39,6 +39,7 @@ echo "--- Scaffolding $STYLE plugin '$NAME' into $TARGET"
 echo "    env-var prefix: ${PREFIX}_*"
 mkdir -p "$TARGET"/{hooks,tests,.buildkite}
 [[ "$STYLE" == "bash" ]] && mkdir -p "$TARGET/lib"
+[[ "$STYLE" == "container" ]] && mkdir -p "$TARGET/bin"
 
 # ---------------------------------------------------------------- plugin.yml
 if [[ "$STYLE" == "bash" ]]; then
@@ -78,7 +79,7 @@ configuration:
     - image
   additionalProperties: false
 YML
-else  # go
+elif [[ "$STYLE" == "go" ]]; then
 cat > "$TARGET/plugin.yml" <<YML
 name: ${TITLE}
 description: A compiled (Go) plugin whose hook downloads a released binary.
@@ -103,6 +104,31 @@ configuration:
       description: Where to cache the downloaded binary.
   required:
     - message
+  additionalProperties: false
+YML
+else  # container
+cat > "$TARGET/plugin.yml" <<YML
+name: ${TITLE}
+description: A plugin packaged as a Docker image; the hook runs the image.
+author: https://github.com/your-org
+requirements:
+  - bash
+configuration:
+  properties:
+    message:
+      type: string
+      description: TODO replace with your real settings.
+    image:
+      type: string
+      description: Override the packaged image (defaults to the released version).
+    fail-on-error:
+      type: boolean
+      description: Fail the build if the tool errors (reporting plugins default false).
+      default: false
+    run-without-docker:
+      type: boolean
+      description: Run bin/run directly instead of via Docker.
+      default: false
   additionalProperties: false
 YML
 fi
@@ -200,7 +226,7 @@ exec docker run --rm \\
   "\${image}" \\
   /bin/sh -c "\${BUILDKITE_COMMAND}"
 HOOK
-else  # go: downloader-shim (verbatim via quoted heredoc + token substitution)
+elif [[ "$STYLE" == "go" ]]; then  # downloader-shim (verbatim + token substitution)
 cat > "$TARGET/hooks/command" <<'SHIM'
 #!/bin/bash
 # Downloader-shim command hook for a compiled (Go) Buildkite plugin.
@@ -307,6 +333,75 @@ sed -i.bak \
   -e "s|@@PREFIX@@|${PREFIX}|g" \
   "$TARGET/hooks/command"
 rm -f "$TARGET/hooks/command.bak"
+else  # container: wrapper runs the plugin's own published image
+cat > "$TARGET/hooks/command" <<'WRAP'
+#!/bin/bash
+set -euo pipefail
+
+# Wrapper for a plugin packaged as a Docker image. Real logic is in bin/run,
+# baked into the image. Agent credentials are passed in so the tool can call
+# buildkite-agent (annotate/artifact).
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+is_true() { [[ "${1:-}" =~ ^(true|on|1)$ ]]; }
+
+fail_on_error="${@@PREFIX@@_FAIL_ON_ERROR:-false}"
+run_without_docker="${@@PREFIX@@_RUN_WITHOUT_DOCKER:-false}"
+# Pin to the released version; never :latest in CI.
+image="${@@PREFIX@@_IMAGE:-@@REPO@@:${PLUGIN_VERSION:-@@VERSION@@}}"
+
+run_tool() {
+  if is_true "$run_without_docker"; then
+    "$DIR/../bin/run"
+  else
+    docker run --rm \
+      -e BUILDKITE_BUILD_ID -e BUILDKITE_JOB_ID -e BUILDKITE_PLUGINS \
+      -e BUILDKITE_AGENT_ID -e BUILDKITE_AGENT_ACCESS_TOKEN -e BUILDKITE_AGENT_ENDPOINT \
+      -e HTTP_PROXY -e HTTPS_PROXY \
+      -e "@@PREFIX@@_MESSAGE" \
+      "$image"
+  fi
+}
+
+# Reporting plugins are non-fatal by default.
+if run_tool; then status=0; else status=$?; fi
+if [[ "$status" -eq 0 ]]; then
+  exit 0
+elif is_true "$fail_on_error"; then
+  exit "$status"
+else
+  echo "~~~ @@CONTEXT@@: tool exited ${status}; fail-on-error off, continuing"
+  exit 0
+fi
+WRAP
+
+cat > "$TARGET/bin/run" <<'RUN'
+#!/bin/bash
+set -euo pipefail
+# The plugin's tool: baked into the image and runnable directly. Replace the
+# body with your real logic. Requires buildkite-agent on PATH + agent env vars.
+message="${@@PREFIX@@_MESSAGE:-No message provided}"
+printf '## :memo: @@CONTEXT@@\n\n%s\n' "$message" \
+  | buildkite-agent annotate --style info --context @@CONTEXT@@
+RUN
+
+cat > "$TARGET/Dockerfile" <<DOCKER
+# Build & push on a tag so the wrapper can pull a pinned version:
+#   docker build -t ${REPO}:${VERSION} . && docker push ${REPO}:${VERSION}
+FROM alpine:3.20
+RUN apk add --no-cache bash curl
+COPY bin/run /usr/local/bin/run
+RUN chmod +x /usr/local/bin/run
+ENTRYPOINT ["/usr/local/bin/run"]
+DOCKER
+
+sed -i.bak \
+  -e "s|@@PREFIX@@|${PREFIX}|g" \
+  -e "s|@@REPO@@|${REPO}|g" \
+  -e "s|@@VERSION@@|${VERSION}|g" \
+  -e "s|@@CONTEXT@@|${NAME}|g" \
+  "$TARGET/hooks/command" "$TARGET/bin/run"
+rm -f "$TARGET/hooks/command.bak" "$TARGET/bin/run.bak"
+chmod +x "$TARGET/bin/run"
 fi
 chmod +x "$TARGET/hooks/command"
 
@@ -355,7 +450,7 @@ teardown() { rm -rf "\${STUB_DIR:-}"; }
   [[ "\$output" == *"alpine:3"* ]]
 }
 BATS
-else  # go: bats smoke test for the shim's fallback path (no network)
+elif [[ "$STYLE" == "go" ]]; then  # bats smoke test for the shim's fallback path
 cat > "$TARGET/tests/command.bats" <<BATS
 #!/usr/bin/env bats
 
@@ -364,6 +459,47 @@ cat > "$TARGET/tests/command.bats" <<BATS
   PATH="/usr/bin:/bin" run "\$PWD/hooks/command"
   [ "\$status" -eq 1 ]
   [[ "\$output" == *"not found on PATH"* ]]
+}
+BATS
+else  # container: stub docker + buildkite-agent
+cat > "$TARGET/tests/command.bats" <<BATS
+#!/usr/bin/env bats
+
+setup() {
+  STUB_DIR="\$(mktemp -d)"
+  printf '#!/bin/bash\necho "docker \$*"\n' > "\${STUB_DIR}/docker"
+  printf '#!/bin/bash\necho "buildkite-agent \$*"\n' > "\${STUB_DIR}/buildkite-agent"
+  chmod +x "\${STUB_DIR}/docker" "\${STUB_DIR}/buildkite-agent"
+  export PATH="\${STUB_DIR}:\$PATH"
+}
+teardown() { rm -rf "\${STUB_DIR:-}"; }
+
+@test "default path runs the image and passes the agent token" {
+  run "\$PWD/hooks/command"
+  [ "\$status" -eq 0 ]
+  [[ "\$output" == *"docker run --rm"* ]]
+  [[ "\$output" == *"-e BUILDKITE_AGENT_ACCESS_TOKEN"* ]]
+}
+
+@test "run-without-docker executes the tool which annotates" {
+  export ${PREFIX}_RUN_WITHOUT_DOCKER="true"
+  run "\$PWD/hooks/command"
+  [ "\$status" -eq 0 ]
+  [[ "\$output" == *"buildkite-agent annotate"* ]]
+}
+
+@test "non-fatal by default when the tool fails" {
+  printf '#!/bin/bash\nexit 1\n' > "\${STUB_DIR}/docker"
+  run "\$PWD/hooks/command"
+  [ "\$status" -eq 0 ]
+  [[ "\$output" == *"continuing"* ]]
+}
+
+@test "fail-on-error propagates the exit code" {
+  printf '#!/bin/bash\nexit 7\n' > "\${STUB_DIR}/docker"
+  export ${PREFIX}_FAIL_ON_ERROR="true"
+  run "\$PWD/hooks/command"
+  [ "\$status" -eq 7 ]
 }
 BATS
 fi

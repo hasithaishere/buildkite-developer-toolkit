@@ -16,6 +16,9 @@ Use model 2 when your plugin's logic needs a runtime/libraries you don't want to
 require on every agent (e.g. a Ruby parser with gems).
 
 > Reference: https://github.com/bugcrowd/test-summary-buildkite-plugin
+> Runnable template: `templates/containerized-tool-plugin/` (Dockerfile +
+> `bin/run` + credential-passing wrapper hook; verified with bats + shellcheck).
+> Scaffold one with: `scaffold.sh <name> container`.
 
 ## The hook wrapper
 
