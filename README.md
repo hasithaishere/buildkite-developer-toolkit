@@ -13,8 +13,8 @@ documentation search and (optionally) the live Buildkite MCP server.
 
 | Skill | For | What it does |
 |-------|-----|--------------|
-| `buildkite-plugin-bootstrap` | Plugin devs | Scaffolds a complete new plugin repo (plugin.yml, hooks, Bats tests, CI) via an executable generator. |
-| `buildkite-plugin-dev` | Plugin devs | Env-var mapping, hook architecture/order, `plugin.yml` schema; Bash **and** Docker plugin templates. |
+| `buildkite-plugin-bootstrap` | Plugin devs | Scaffolds a complete new plugin repo (plugin.yml, hooks, tests, CI) via an executable generator — **Bash, Docker, or Go** style. |
+| `buildkite-plugin-dev` | Plugin devs | Env-var mapping, hook architecture/order, `plugin.yml` schema; Bash, Docker **and** compiled-Go (downloader-shim + GoReleaser) plugin templates; advanced plugin.yml patterns. |
 | `buildkite-plugin-testing` | Plugin devs | Bats tests, `plugin-tester`/`plugin-linter`, shellcheck, command stubbing, plugin CI. |
 | `pipeline-architecture` | DevOps | Dynamic pipelines, DAGs (`depends_on`/`key`), matrix, groups, retries, concurrency, queues; **validation with `--dry-run`**. |
 | `pipeline-security` | DevOps | Secrets handling, OIDC federation, plugin pinning, agent hardening, untrusted-PR safety. |
@@ -48,14 +48,21 @@ build fail"). You can also invoke the bootstrap skill directly:
 
 ## Quick starts
 
-**Bootstrap a new plugin**
+**Bootstrap a new plugin** (Bash, Docker, or Go)
 ```text
 Ask Claude: "Bootstrap a new Buildkite plugin called slack-notify in bash."
 ```
 …or run the generator directly:
 ```bash
-bash skills/buildkite-plugin-bootstrap/scripts/scaffold.sh slack-notify bash
+bash skills/buildkite-plugin-bootstrap/scripts/scaffold.sh slack-notify   bash
+bash skills/buildkite-plugin-bootstrap/scripts/scaffold.sh run-in-docker  docker
+bash skills/buildkite-plugin-bootstrap/scripts/scaffold.sh metrics-report go    # compiled binary + GoReleaser
 ```
+
+The **Go** style mirrors how the most-skilled production plugins (e.g.
+[`monorepo-diff`](https://github.com/buildkite-plugins/monorepo-diff-buildkite-plugin))
+are built: a thin downloader-shim hook that fetches a checksum-verified,
+cross-compiled binary from GitHub releases, with real `go test` coverage.
 
 **Design + validate a pipeline**
 ```text

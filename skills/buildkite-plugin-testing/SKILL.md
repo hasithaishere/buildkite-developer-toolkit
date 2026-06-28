@@ -122,8 +122,25 @@ steps:
 > Plugin version tags above are examples — pin to the latest stable tags and
 > confirm them in the Buildkite plugins directory before committing.
 
+## Compiled (Go) plugins: layered testing
+
+When the plugin is a compiled binary (see `buildkite-plugin-dev`
+`reference/compiled-binary-plugins.md`), test in layers:
+
+1. **`go test ./...`** — unit-test the real logic. Inject `getenv func(string)
+   string` so config parsing is hermetic (no real environment). This is where
+   most coverage should live.
+2. **Bats** — smoke-test the `hooks/command` *shim*: assert it fails clearly when
+   `download:false` and no binary is on PATH, and (optionally, with a stubbed
+   `curl`) that it builds the right release URL. Don't hit the network.
+3. **`e2e/`** (optional) — run the built binary against fixture inputs.
+
+CI runs all of these (the scaffolded `go` style wires up a `go test` step, a
+`shellcheck` step, and a bats step). Keep `gofmt`/`go vet` clean too.
+
 ## Checklist before publishing
 - [ ] `shellcheck` passes on all hooks.
+- [ ] (Go) `go test ./...`, `go vet`, and `gofmt -l` are clean.
 - [ ] `plugin-linter` passes (`additionalProperties: false`, README documents
       every setting).
 - [ ] Bats covers each setting, each default, and each failure path.

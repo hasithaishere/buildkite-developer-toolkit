@@ -1,12 +1,14 @@
 ---
 name: buildkite-plugin-dev
 description: >-
-  Build, structure, and debug custom Buildkite plugins (Bash hook plugins and
-  Docker/docker-compose plugins). Use when writing a plugin.yml, implementing
-  agent lifecycle hooks (environment, checkout, command, pre-exit, etc.),
-  mapping YAML plugin config to BUILDKITE_PLUGIN_* environment variables, or
-  scaffolding a new Buildkite plugin repository. Triggers on "Buildkite plugin",
-  "plugin.yml", "plugin hooks", or "BUILDKITE_PLUGIN_".
+  Build, structure, and debug custom Buildkite plugins — Bash hook plugins,
+  Docker/docker-compose plugins, and compiled (Go) binary plugins with a
+  downloader-shim hook. Use when writing a plugin.yml, implementing agent
+  lifecycle hooks (environment, checkout, command, pre-exit, etc.), mapping YAML
+  plugin config to BUILDKITE_PLUGIN_* environment variables, releasing plugin
+  binaries with GoReleaser, or scaffolding a new Buildkite plugin repository.
+  Triggers on "Buildkite plugin", "plugin.yml", "plugin hooks", or
+  "BUILDKITE_PLUGIN_".
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 
@@ -53,10 +55,17 @@ they reflect how the Buildkite agent actually loads and runs plugins.
    the test mechanics to the `buildkite-plugin-testing` skill, but never call a
    plugin "done" without `tests/` and `.buildkite/pipeline.yml`.
 
+## Choosing a plugin style
+
+| Style | Use when | Template |
+|-------|----------|----------|
+| **Bash** | Lightweight host-side logic; export vars, wrap a command. | `templates/bash-plugin/` |
+| **Docker** | You need to isolate tooling / run the command in a container. | `templates/docker-plugin/` |
+| **Compiled (Go)** | Non-trivial logic (parsing, generating pipelines, network) that deserves real tests. The hook is a thin shim that downloads a released binary. This is what the most-skilled plugins (e.g. monorepo-diff) do. | `templates/go-plugin/` + `reference/compiled-binary-plugins.md` |
+
 ## Workflow for a NEW plugin
 
-1. Confirm: pure-**Bash** hooks or a **Docker/docker-compose** wrapper plugin?
-   (Bash = lightweight, runs on the agent host. Docker = isolates tooling.)
+1. Confirm the style from the table above (**Bash**, **Docker**, or **Go**).
 2. Scaffold the structure:
    ```
    <name>-buildkite-plugin/
@@ -94,8 +103,15 @@ they reflect how the Buildkite agent actually loads and runs plugins.
 ## Templates in this skill
 - `templates/bash-plugin/` — a complete minimal Bash hook plugin.
 - `templates/docker-plugin/` — a plugin that wraps a command in a container.
+- `templates/go-plugin/` — a compiled Go plugin: downloader-shim hook,
+  `main.go` + tests, `go.mod`, `.goreleaser.yml` (verified: `go test` +
+  `shellcheck` pass).
+
+## References (load only when needed)
 - `reference/plugin-yml-schema.md` — `plugin.yml` field-by-field.
+- `reference/advanced-plugin-yml.md` — array|object settings,
+  `additionalProperties`, nested step config, aliases, graceful validation.
 - `reference/hooks.md` — lifecycle hooks + execution order.
 - `reference/env-var-mapping.md` — YAML → env var algorithm with examples.
-
-Load a reference file only when you need that detail.
+- `reference/compiled-binary-plugins.md` — the Go downloader-shim + GoReleaser
+  pattern, distilled from production plugins like monorepo-diff.

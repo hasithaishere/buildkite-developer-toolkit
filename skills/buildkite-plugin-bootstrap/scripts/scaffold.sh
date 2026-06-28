@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scaffold a new Buildkite plugin repository.
-# Usage: scaffold.sh <plugin-name> <bash|docker> [target-dir]
+# Usage: scaffold.sh <plugin-name> <bash|docker|go> [target-dir]
 set -euo pipefail
 
 NAME="${1:-}"
@@ -8,11 +8,11 @@ STYLE="${2:-bash}"
 TARGET="${3:-}"
 
 if [[ -z "$NAME" ]]; then
-  echo "usage: scaffold.sh <plugin-name> <bash|docker> [target-dir]" >&2
+  echo "usage: scaffold.sh <plugin-name> <bash|docker|go> [target-dir]" >&2
   exit 1
 fi
-if [[ "$STYLE" != "bash" && "$STYLE" != "docker" ]]; then
-  echo "error: style must be 'bash' or 'docker' (got '$STYLE')" >&2
+if [[ "$STYLE" != "bash" && "$STYLE" != "docker" && "$STYLE" != "go" ]]; then
+  echo "error: style must be 'bash', 'docker', or 'go' (got '$STYLE')" >&2
   exit 1
 fi
 
@@ -24,6 +24,11 @@ NAME="${NAME%-buildkite-plugin}"
 PREFIX="BUILDKITE_PLUGIN_$(printf '%s' "$NAME" | tr '[:lower:]' '[:upper:]' | sed 's/[^A-Z0-9]/_/g')"
 # Human title: "slack-notify" -> "Slack Notify"
 TITLE="$(printf '%s' "$NAME" | tr -- '-_' '  ' | awk '{for(i=1;i<=NF;i++){$i=toupper(substr($i,1,1)) substr($i,2)}}1')"
+# Compiled-plugin identifiers.
+BINARY="${NAME}-buildkite-plugin"
+REPO="your-org/${BINARY}"
+MODULE="github.com/${REPO}"
+VERSION="v0.1.0"
 
 if [[ -e "$TARGET" ]]; then
   echo "error: target '$TARGET' already exists" >&2
@@ -51,7 +56,7 @@ configuration:
     - message
   additionalProperties: false
 YML
-else
+elif [[ "$STYLE" == "docker" ]]; then
 cat > "$TARGET/plugin.yml" <<YML
 name: ${TITLE}
 description: TODO describe what this plugin does.
@@ -72,6 +77,33 @@ configuration:
     - image
   additionalProperties: false
 YML
+else  # go
+cat > "$TARGET/plugin.yml" <<YML
+name: ${TITLE}
+description: A compiled (Go) plugin whose hook downloads a released binary.
+author: https://github.com/your-org
+requirements:
+  - bash
+configuration:
+  properties:
+    message:
+      type: string
+      description: TODO replace with your real settings.
+    download:
+      type: boolean
+      description: Download the released binary. If false, use one on PATH.
+      default: true
+    verify_checksum:
+      type: boolean
+      description: Verify the binary's SHA256 against checksums.txt.
+      default: true
+    binary_folder:
+      type: string
+      description: Where to cache the downloaded binary.
+  required:
+    - message
+  additionalProperties: false
+YML
 fi
 
 # ---------------------------------------------------------------- hooks/command
@@ -88,7 +120,7 @@ fi
 
 echo "\$message"
 HOOK
-else
+elif [[ "$STYLE" == "docker" ]]; then
 cat > "$TARGET/hooks/command" <<HOOK
 #!/bin/bash
 set -euo pipefail
@@ -116,6 +148,113 @@ exec docker run --rm \\
   "\${image}" \\
   /bin/sh -c "\${BUILDKITE_COMMAND}"
 HOOK
+else  # go: downloader-shim (verbatim via quoted heredoc + token substitution)
+cat > "$TARGET/hooks/command" <<'SHIM'
+#!/bin/bash
+# Downloader-shim command hook for a compiled (Go) Buildkite plugin.
+# Resolves the right released binary for the agent's OS/arch, downloads +
+# caches + checksum-verifies it (with retries), or falls back to a binary on
+# PATH, then execs it.
+set -euo pipefail
+
+REPO="@@REPO@@"
+BINARY="@@BINARY@@"
+VERSION="@@VERSION@@"
+
+DOWNLOAD="${@@PREFIX@@_DOWNLOAD:-true}"
+VERIFY_CHECKSUM="${@@PREFIX@@_VERIFY_CHECKSUM:-true}"
+BINARY_FOLDER="${@@PREFIX@@_BINARY_FOLDER:-${TMPDIR:-/tmp}/bk-plugin-bin}"
+
+log() { echo "~~~ ${BINARY}: $*"; }
+die() { echo "+++ :boom: ${BINARY}: $*" >&2; exit 1; }
+
+get_architecture() {
+  local os arch
+  os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+  case "$(uname -m)" in
+    x86_64 | amd64 | i686 | i386) arch="amd64" ;;
+    arm64 | aarch64 | armv8*)     arch="arm64" ;;
+    arm | armv7* | armv6*)        arch="arm64" ;;
+    ppc64le)                      arch="ppc64le" ;;
+    *) die "unsupported architecture: $(uname -m)" ;;
+  esac
+  printf '%s_%s' "$os" "$arch"
+}
+
+download_with_retry() {
+  local url="$1" dest="$2" attempt=1 max=3
+  while (( attempt <= max )); do
+    if command -v curl >/dev/null 2>&1; then
+      curl -fsSL -o "$dest" "$url" && return 0
+    elif command -v wget >/dev/null 2>&1; then
+      wget -q -O "$dest" "$url" && return 0
+    else
+      die "neither curl nor wget is available"
+    fi
+    log "download failed (attempt ${attempt}/${max}), retrying in 5s..."
+    sleep 5
+    attempt=$(( attempt + 1 ))
+  done
+  return 1
+}
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'
+  else die "no sha256 tool available"; fi
+}
+
+verify_checksum() {
+  local file="$1" base="$2" sums expected actual
+  sums="$(mktemp)"
+  if ! download_with_retry "https://github.com/${REPO}/releases/download/${VERSION}/checksums.txt" "$sums"; then
+    log "could not fetch checksums.txt; skipping verification"; rm -f "$sums"; return 0
+  fi
+  expected="$(awk -v b="$base" '$2 == b || $2 == "*"b {print $1}' "$sums" | head -n1)"
+  rm -f "$sums"
+  if [[ -z "$expected" ]]; then log "no checksum for ${base}; skipping"; return 0; fi
+  actual="$(sha256_of "$file")"
+  [[ "$actual" == "$expected" ]] || die "checksum mismatch for ${base}"
+  log "checksum verified"
+}
+
+run_preinstalled() {
+  local exe
+  exe="$(command -v "$BINARY" || true)"
+  [[ -n "$exe" ]] || die "download disabled and '${BINARY}' not found on PATH"
+  log "using pre-installed ${exe}"
+  exec "$exe" "$@"
+}
+
+main() {
+  if [[ "$DOWNLOAD" != "true" ]]; then run_preinstalled "$@"; fi
+  local arch base url dest
+  arch="$(get_architecture)"
+  base="${BINARY}_${arch}"
+  dest="${BINARY_FOLDER}/${BINARY}_${VERSION}_${arch}"
+  if [[ ! -x "$dest" ]]; then
+    mkdir -p "$BINARY_FOLDER"
+    url="https://github.com/${REPO}/releases/download/${VERSION}/${base}"
+    log "downloading ${url}"
+    download_with_retry "$url" "$dest" || die "failed to download ${url}"
+    if [[ "$VERIFY_CHECKSUM" == "true" ]]; then verify_checksum "$dest" "$base"; fi
+    chmod +x "$dest"
+  else
+    log "using cached ${dest}"
+  fi
+  exec "$dest" "$@"
+}
+
+main "$@"
+SHIM
+# Substitute tokens into the verbatim shim.
+sed -i.bak \
+  -e "s|@@REPO@@|${REPO}|g" \
+  -e "s|@@BINARY@@|${BINARY}|g" \
+  -e "s|@@VERSION@@|${VERSION}|g" \
+  -e "s|@@PREFIX@@|${PREFIX}|g" \
+  "$TARGET/hooks/command"
+rm -f "$TARGET/hooks/command.bak"
 fi
 chmod +x "$TARGET/hooks/command"
 
@@ -137,7 +276,7 @@ cat > "$TARGET/tests/command.bats" <<BATS
   [[ "\$output" == *"'message' is required"* ]]
 }
 BATS
-else
+elif [[ "$STYLE" == "docker" ]]; then
 cat > "$TARGET/tests/command.bats" <<BATS
 #!/usr/bin/env bats
 
@@ -164,9 +303,170 @@ teardown() { rm -rf "\${STUB_DIR:-}"; }
   [[ "\$output" == *"alpine:3"* ]]
 }
 BATS
+else  # go: bats smoke test for the shim's fallback path (no network)
+cat > "$TARGET/tests/command.bats" <<BATS
+#!/usr/bin/env bats
+
+@test "fails clearly when download disabled and binary missing" {
+  export ${PREFIX}_DOWNLOAD="false"
+  PATH="/usr/bin:/bin" run "\$PWD/hooks/command"
+  [ "\$status" -eq 1 ]
+  [[ "\$output" == *"not found on PATH"* ]]
+}
+BATS
+fi
+
+# ---------------------------------------------------------------- Go sources
+if [[ "$STYLE" == "go" ]]; then
+cat > "$TARGET/go.mod" <<GOMOD
+module ${MODULE}
+
+go 1.21
+GOMOD
+
+cat > "$TARGET/main.go" <<'GOMAIN'
+// Command @@BINARY@@ is the compiled core of a Buildkite plugin. The
+// hooks/command shim downloads and execs this binary. It reads config from the
+// @@PREFIX@@_* environment variables the agent sets from the pipeline YAML.
+package main
+
+import (
+	"fmt"
+	"os"
+)
+
+const envPrefix = "@@PREFIX@@_"
+
+type config struct {
+	Message string
+}
+
+func loadConfig(getenv func(string) string) (config, error) {
+	c := config{Message: getenv(envPrefix + "MESSAGE")}
+	if c.Message == "" {
+		return config{}, fmt.Errorf("'message' is required")
+	}
+	return c, nil
+}
+
+func run(getenv func(string) string) int {
+	c, err := loadConfig(getenv)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "+++ :boom: @@BINARY@@: %v\n", err)
+		return 1
+	}
+	fmt.Fprintln(os.Stdout, c.Message)
+	return 0
+}
+
+func main() { os.Exit(run(os.Getenv)) }
+GOMAIN
+
+cat > "$TARGET/main_test.go" <<'GOTEST'
+package main
+
+import "testing"
+
+func fakeEnv(m map[string]string) func(string) string {
+	return func(k string) string { return m[k] }
+}
+
+func TestLoadConfigRequiresMessage(t *testing.T) {
+	if _, err := loadConfig(fakeEnv(nil)); err == nil {
+		t.Fatal("expected error when message is missing")
+	}
+}
+
+func TestLoadConfigReadsMessage(t *testing.T) {
+	c, err := loadConfig(fakeEnv(map[string]string{envPrefix + "MESSAGE": "hi"}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if c.Message != "hi" {
+		t.Fatalf("got %q, want %q", c.Message, "hi")
+	}
+}
+GOTEST
+
+cat > "$TARGET/.goreleaser.yml" <<'GOREL'
+version: 2
+project_name: @@BINARY@@
+builds:
+  - env: [CGO_ENABLED=0]
+    goos: [linux, darwin, freebsd, netbsd, openbsd]
+    goarch: [amd64, arm64, ppc64le, "386"]
+    ignore:
+      - { goos: darwin, goarch: "386" }
+      - { goos: darwin, goarch: ppc64le }
+    binary: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    no_unique_dist_dir: true
+archives:
+  - formats: [binary]
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+changelog:
+  sort: asc
+  filters:
+    exclude: ["^docs:", "^test:"]
+GOREL
+
+# Substitute tokens into the verbatim Go/release files.
+sed -i.bak \
+  -e "s|@@BINARY@@|${BINARY}|g" \
+  -e "s|@@PREFIX@@|${PREFIX}|g" \
+  "$TARGET/main.go" "$TARGET/main_test.go" "$TARGET/.goreleaser.yml"
+rm -f "$TARGET"/main.go.bak "$TARGET"/main_test.go.bak "$TARGET"/.goreleaser.yml.bak
 fi
 
 # ---------------------------------------------------------------- harness + CI
+if [[ "$STYLE" == "go" ]]; then
+cat > "$TARGET/docker-compose.yml" <<YML
+services:
+  go-test:
+    image: golang:1.21
+    working_dir: /plugin
+    command: ["go", "test", "./..."]
+    volumes:
+      - ".:/plugin"
+  tests:
+    image: buildkite/plugin-tester:latest
+    volumes:
+      - ".:/plugin:ro"
+  lint:
+    image: buildkite/plugin-linter:latest
+    command: ["--id", "your-org/${NAME}"]
+    volumes:
+      - ".:/plugin:ro"
+YML
+
+cat > "$TARGET/.buildkite/pipeline.yml" <<YML
+steps:
+  - label: ":golang: test"
+    command: go test ./...
+    plugins:
+      - docker#v5.11.0:
+          image: "golang:1.21"
+          mount-checkout: true
+  - label: ":bash: shellcheck"
+    plugins:
+      - shellcheck#v1.3.0:
+          files: hooks/**
+  - label: ":sparkles: lint"
+    plugins:
+      - plugin-linter#v3.3.0:
+          id: your-org/${NAME}
+  - label: ":bats: hook tests"
+    command: bats tests/
+    plugins:
+      - docker#v5.11.0:
+          image: "buildkite/plugin-tester:latest"
+          mount-checkout: true
+YML
+else
 cat > "$TARGET/docker-compose.yml" <<YML
 services:
   tests:
@@ -197,6 +497,7 @@ steps:
           image: "buildkite/plugin-tester:latest"
           mount-checkout: true
 YML
+fi
 
 cat > "$TARGET/.gitignore" <<'GI'
 *.log
