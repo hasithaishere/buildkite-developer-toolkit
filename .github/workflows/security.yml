@@ -45,7 +45,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: write # upload SARIF
+      security-events: write # upload SARIF to code scanning
+      actions: read # upload-sarif reads workflow-run metadata
     steps:
       - uses: actions/checkout@v4
       - name: Install Trivy (official apt repo, signed)
