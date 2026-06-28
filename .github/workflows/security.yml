@@ -5,8 +5,10 @@
 #   * Default token is read-only; only the SARIF-upload jobs request
 #     `security-events: write`.
 #   * SARIF upload is skipped on fork PRs (their token can't write code scanning).
-#   * Third-party actions use stable tags; pin to commit SHAs for max hardening
-#     (Dependabot keeps them current — see .github/dependabot.yml).
+#   * Third-party actions use stable tags. For max hardening, pin them to full
+#     commit SHAs — easiest with a tool, e.g.  `pinact run`  or  `ratchet pin
+#     .github/workflows/*.yml`  — then Dependabot (.github/dependabot.yml) keeps
+#     the pinned SHAs current.
 name: Security
 
 on:
@@ -49,6 +51,15 @@ jobs:
       actions: read # upload-sarif reads workflow-run metadata
     steps:
       - uses: actions/checkout@v4
+      - name: Cache Trivy DB
+        # Avoids re-downloading the ~100MB vuln DB each run and the intermittent
+        # registry rate-limit failures that causes.
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: |
+            trivy-db-
       - name: Install Trivy (official apt repo, signed)
         run: |
           sudo apt-get update
@@ -95,6 +106,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable # scan against a current, patched stdlib
+          cache-dependency-path: skills/buildkite-plugin-dev/templates/go-plugin/go.mod
       - name: govulncheck + gosec (go-plugin template)
         working-directory: skills/buildkite-plugin-dev/templates/go-plugin
         run: |
