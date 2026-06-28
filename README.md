@@ -13,7 +13,7 @@ documentation search and (optionally) the live Buildkite MCP server.
 
 | Skill | For | What it does |
 |-------|-----|--------------|
-| `buildkite-plugin-bootstrap` | Plugin devs | Scaffolds a complete new plugin repo (plugin.yml, hooks, tests, CI) via an executable generator — **Bash, Docker, or Go** style. |
+| `buildkite-plugin-bootstrap` | Plugin devs | Scaffolds a complete new plugin repo (plugin.yml, hooks, tests, CI) via an executable generator — **Bash, Docker, Go, or container** style. |
 | `buildkite-plugin-dev` | Plugin devs | Env-var mapping, hook architecture/order, `plugin.yml` schema; Bash (with reusable `lib/plugin.bash` helpers + `commands/` structure), Docker, **and** compiled-Go (downloader-shim + GoReleaser) plugin templates; advanced plugin.yml patterns; command-builder, stateful restore/save + pluggable-backend patterns, `buildkite-agent` CLI (annotations/artifacts/meta-data), containerized-tool packaging, and registry-auth/credential plugins (`--password-stdin`, OIDC→ECR). |
 | `buildkite-plugin-testing` | Plugin devs | Bats tests, `plugin-tester`/`plugin-linter`, shellcheck, command stubbing, plugin CI. |
 | `pipeline-architecture` | DevOps | Dynamic pipelines, DAGs (`depends_on`/`key`), matrix, groups, retries, concurrency, queues; **validation with `--dry-run`**. |
@@ -48,7 +48,7 @@ build fail"). You can also invoke the bootstrap skill directly:
 
 ## Quick starts
 
-**Bootstrap a new plugin** (Bash, Docker, or Go)
+**Bootstrap a new plugin** (Bash, Docker, Go, or container)
 ```text
 Ask Claude: "Bootstrap a new Buildkite plugin called slack-notify in bash."
 ```
@@ -91,6 +91,24 @@ claude mcp add --transport http buildkite https://mcp.buildkite.com/mcp
 
 The remote server authenticates via Buildkite's OAuth flow on first use. A
 ready-to-copy `.mcp.json.example` is included if you prefer project-level config.
+
+## Plugin patterns captured
+
+The `buildkite-plugin-dev` skill's references are distilled from the best
+real-world plugins in the ecosystem — each contributing a distinct archetype:
+
+| Source plugin | Pattern captured | Reference |
+|---------------|------------------|-----------|
+| (Buildkite docs) | env-var mapping, hooks & order, `plugin.yml` schema | `env-var-mapping`, `hooks`, `plugin-yml-schema` |
+| docker-compose | `lib/` helpers, `commands/` dispatch, stub testing | `bash-plugin-structure` |
+| docker | `args+=()` command builder, `is_true`, UID/GID + env propagation | `building-commands` |
+| monorepo-diff | compiled-Go downloader-shim + GoReleaser | `compiled-binary-plugins` |
+| cache | stateful restore/save, pluggable backends, key templating | `stateful-and-backend-plugins` |
+| test-summary | `buildkite-agent` CLI (annotate/artifact/meta-data), image packaging | `buildkite-agent-cli`, `containerized-tool-plugins` |
+| docker-login + ecr | registry auth: env-hook login, `--password-stdin`, OIDC→ECR | `auth-and-registry-plugins` |
+
+Four runnable, tested templates cover the styles: `bash-plugin`,
+`docker-plugin`, `go-plugin`, `containerized-tool-plugin`.
 
 ## Accuracy & verification
 

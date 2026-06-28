@@ -1,7 +1,7 @@
 {
   "name": "buildkite-developer-toolkit",
   "displayName": "Buildkite Developer Toolkit",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Skills for engineering custom Buildkite plugins and designing scalable, secure, dynamic pipelines. For plugin developers and DevOps/platform engineers.",
   "author": {
     "name": "Hasitha",

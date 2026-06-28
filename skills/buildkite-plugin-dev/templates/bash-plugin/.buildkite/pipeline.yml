@@ -3,7 +3,9 @@ steps:
   - label: ":bash: shellcheck"
     plugins:
       - shellcheck#v1.3.0:
-          files: hooks/**
+          files:
+            - hooks/**
+            - lib/**
 
   - label: ":sparkles: lint plugin"
     plugins:

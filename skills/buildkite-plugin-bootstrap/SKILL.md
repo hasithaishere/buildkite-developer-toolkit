@@ -57,8 +57,10 @@ the current directory. The script:
 
 1. **Confirm the style.** Bash = lightweight host-side hooks. Docker = wrap the
    command in a container. Go = compiled binary with a downloader-shim hook, for
-   non-trivial logic that deserves real unit tests (see `buildkite-plugin-dev`
-   `reference/compiled-binary-plugins.md`). If unsure, ask the developer.
+   non-trivial logic that deserves real unit tests
+   (`reference/compiled-binary-plugins.md`). Container = ship the plugin's own
+   tool as a Docker image (`reference/containerized-tool-plugins.md`). If unsure,
+   ask the developer.
 2. **Edit `plugin.yml`** to declare the real settings (see the
    `buildkite-plugin-dev` skill, `reference/plugin-yml-schema.md`). Keep
    `additionalProperties: false`.

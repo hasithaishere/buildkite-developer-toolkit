@@ -59,8 +59,8 @@ they reflect how the Buildkite agent actually loads and runs plugins.
 
 | Style | Use when | Template |
 |-------|----------|----------|
-| **Bash** | Lightweight host-side logic; export vars, wrap a command. | `templates/bash-plugin/` |
-| **Docker** | You need to isolate tooling / run the command in a container. | `templates/docker-plugin/` |
+| **Bash** | Lightweight host-side logic; export vars, wrap a command. | `templates/bash-plugin/` + `reference/bash-plugin-structure.md` |
+| **Docker** | You need to isolate tooling / run the command in a container. | `templates/docker-plugin/` + `reference/building-commands.md` |
 | **Compiled (Go)** | Non-trivial logic (parsing, generating pipelines, network) that deserves real tests. The hook is a thin shim that downloads a released binary. This is what the most-skilled plugins (e.g. monorepo-diff) do. | `templates/go-plugin/` + `reference/compiled-binary-plugins.md` |
 | **Containerized tool** | The plugin *is* a program in a runtime you don't want on every agent (Ruby/Python/Node). The hook `docker run`s a published image; pass agent creds in so it can annotate. (e.g. test-summary) | `templates/containerized-tool-plugin/` + `reference/containerized-tool-plugins.md` |
 
@@ -69,7 +69,8 @@ they reflect how the Buildkite agent actually loads and runs plugins.
 
 ## Workflow for a NEW plugin
 
-1. Confirm the style from the table above (**Bash**, **Docker**, or **Go**).
+1. Confirm the style from the table above (**Bash**, **Docker**, **Go**, or
+   **Containerized tool**).
 2. Scaffold the structure:
    ```
    <name>-buildkite-plugin/
@@ -90,7 +91,7 @@ they reflect how the Buildkite agent actually loads and runs plugins.
 4. Implement the **minimum** hooks. Prefer `command` for "do the work";
    use `environment` only to export vars for later hooks; use `pre-exit` for
    cleanup that must always run.
-5. Copy a starting point from `templates/` (Bash or Docker) and adapt.
+5. Copy the matching starting point from `templates/` and adapt.
 6. Add tests (see `buildkite-plugin-testing`).
 7. Document every setting in `README.md` with a copy-pasteable `steps:` example.
 
