@@ -94,6 +94,9 @@ they reflect how the Buildkite agent actually loads and runs plugins.
 5. Copy the matching starting point from `templates/` and adapt.
 6. Add tests (see `buildkite-plugin-testing`).
 7. Document every setting in `README.md` with a copy-pasteable `steps:` example.
+8. **Security review before release** — run the `buildkite-plugin-security` skill
+   (`scan-plugin.sh`) and resolve findings. Treat plugin config as untrusted
+   input.
 
 ## Workflow for DEBUGGING an existing plugin
 

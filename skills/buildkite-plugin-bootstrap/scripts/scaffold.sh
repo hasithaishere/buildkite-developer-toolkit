@@ -388,9 +388,14 @@ cat > "$TARGET/Dockerfile" <<DOCKER
 # Build & push on a tag so the wrapper can pull a pinned version:
 #   docker build -t ${REPO}:${VERSION} . && docker push ${REPO}:${VERSION}
 FROM alpine:3.20
-RUN apk add --no-cache bash curl
+RUN apk add --no-cache bash
+# Provide buildkite-agent without 'curl | bash' (supply-chain risk): COPY a
+# pinned binary, e.g.:
+#   COPY --from=buildkite/agent:3 /usr/local/bin/buildkite-agent /usr/local/bin/
 COPY bin/run /usr/local/bin/run
 RUN chmod +x /usr/local/bin/run
+RUN adduser -D -u 10001 plugin
+USER plugin
 ENTRYPOINT ["/usr/local/bin/run"]
 DOCKER
 

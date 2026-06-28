@@ -83,5 +83,6 @@ concurrency, and conditionals.
 - `templates/trigger-fanout.yml` — fan out to downstream pipelines.
 
 ## Related
-- `pipeline-security` — secrets, OIDC, plugin pinning, untrusted PRs.
+- `pipeline-security` — **audit & scan** the pipeline/agents (secrets, OIDC,
+  plugin pinning, agent-hook controls, untrusted PRs). Run before shipping.
 - `buildkite-mcp-debugging` — inspect real failing builds/logs live.

@@ -16,8 +16,9 @@ documentation search and (optionally) the live Buildkite MCP server.
 | `buildkite-plugin-bootstrap` | Plugin devs | Scaffolds a complete new plugin repo (plugin.yml, hooks, tests, CI) via an executable generator — **Bash, Docker, Go, or container** style. |
 | `buildkite-plugin-dev` | Plugin devs | Env-var mapping, hook architecture/order, `plugin.yml` schema; Bash (with reusable `lib/plugin.bash` helpers + `commands/` structure), Docker, **and** compiled-Go (downloader-shim + GoReleaser) plugin templates; advanced plugin.yml patterns; command-builder, stateful restore/save + pluggable-backend patterns, `buildkite-agent` CLI (annotations/artifacts/meta-data), containerized-tool packaging, and registry-auth/credential plugins (`--password-stdin`, OIDC→ECR). |
 | `buildkite-plugin-testing` | Plugin devs | Bats tests, `plugin-tester`/`plugin-linter`, shellcheck, command stubbing, plugin CI. |
+| `buildkite-plugin-security` | Plugin devs | **Security audit + scanner** for plugin code: injection, secret leakage, supply chain, privilege, TLS — runs `scan-plugin.sh` + shellcheck/hadolint/gitleaks/gosec/govulncheck/trivy. |
 | `pipeline-architecture` | DevOps | Dynamic pipelines, DAGs (`depends_on`/`key`), matrix, groups, retries, concurrency, queues; **validation with `--dry-run`**. |
-| `pipeline-security` | DevOps | Secrets handling, OIDC federation, plugin pinning, agent hardening, untrusted-PR safety. |
+| `pipeline-security` | DevOps | **Security audit + scanner** for pipelines/agents: secrets, OIDC, plugin pinning, agent-hook controls (`pre-bootstrap`/allowed-plugins/signed pipelines), untrusted-PR safety — runs `scan-pipeline.sh` + gitleaks. |
 | `buildkite-mcp-debugging` | Both | Inspect live builds/logs via the Buildkite MCP server; real-time docs verification. |
 
 Each skill bundles `reference/` deep-dives and `templates/` you can copy.
@@ -64,6 +65,17 @@ The **Go** style mirrors how the most-skilled production plugins (e.g.
 [`monorepo-diff`](https://github.com/buildkite-plugins/monorepo-diff-buildkite-plugin))
 are built: a thin downloader-shim hook that fetches a checksum-verified,
 cross-compiled binary from GitHub releases, with real `go test` coverage.
+
+**Security review** (scanners exit non-zero on HIGH findings — wire into CI)
+```bash
+# audit a plugin's code
+bash skills/buildkite-plugin-security/scripts/scan-plugin.sh   ./my-plugin-buildkite-plugin
+# audit a pipeline / agent repo
+bash skills/pipeline-security/scripts/scan-pipeline.sh         .
+```
+```text
+Ask Claude: "Do a full security review of this Buildkite plugin / pipeline."
+```
 
 **Design + validate a pipeline**
 ```text
@@ -129,8 +141,9 @@ buildkite-developer-toolkit/
 │   ├── buildkite-plugin-bootstrap/   (SKILL.md + scripts/scaffold.sh)
 │   ├── buildkite-plugin-dev/         (SKILL.md + reference/ + templates/)
 │   ├── buildkite-plugin-testing/     (SKILL.md)
+│   ├── buildkite-plugin-security/    (SKILL.md + reference/ + scripts/scan-plugin.sh)
 │   ├── pipeline-architecture/        (SKILL.md + reference/ + templates/)
-│   ├── pipeline-security/            (SKILL.md)
+│   ├── pipeline-security/            (SKILL.md + reference/ + scripts/scan-pipeline.sh)
 │   └── buildkite-mcp-debugging/      (SKILL.md)
 ├── .mcp.json.example        # optional MCP wiring (no secrets bundled)
 ├── README.md
