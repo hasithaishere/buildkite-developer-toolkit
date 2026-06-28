@@ -101,7 +101,9 @@ they reflect how the Buildkite agent actually loads and runs plugins.
    failing build's log and confirm which hook failed.
 
 ## Templates in this skill
-- `templates/bash-plugin/` — a complete minimal Bash hook plugin.
+- `templates/bash-plugin/` — a Bash hook plugin that sources reusable
+  `lib/plugin.bash` helpers (`plugin_read_config`, `plugin_read_list`,
+  `in_array`, ...) with unit tests for them.
 - `templates/docker-plugin/` — a plugin that wraps a command in a container.
 - `templates/go-plugin/` — a compiled Go plugin: downloader-shim hook,
   `main.go` + tests, `go.mod`, `.goreleaser.yml` (verified: `go test` +
@@ -113,5 +115,8 @@ they reflect how the Buildkite agent actually loads and runs plugins.
   `additionalProperties`, nested step config, aliases, graceful validation.
 - `reference/hooks.md` — lifecycle hooks + execution order.
 - `reference/env-var-mapping.md` — YAML → env var algorithm with examples.
+- `reference/bash-plugin-structure.md` — `lib/` helpers + `commands/`
+  sub-command dispatch + retries/env-propagation/cross-platform, distilled from
+  docker-compose-buildkite-plugin.
 - `reference/compiled-binary-plugins.md` — the Go downloader-shim + GoReleaser
   pattern, distilled from production plugins like monorepo-diff.

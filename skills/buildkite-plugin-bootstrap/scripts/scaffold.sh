@@ -38,6 +38,7 @@ fi
 echo "--- Scaffolding $STYLE plugin '$NAME' into $TARGET"
 echo "    env-var prefix: ${PREFIX}_*"
 mkdir -p "$TARGET"/{hooks,tests,.buildkite}
+[[ "$STYLE" == "bash" ]] && mkdir -p "$TARGET/lib"
 
 # ---------------------------------------------------------------- plugin.yml
 if [[ "$STYLE" == "bash" ]]; then
@@ -112,7 +113,14 @@ cat > "$TARGET/hooks/command" <<HOOK
 #!/bin/bash
 set -euo pipefail
 
-message="\${${PREFIX}_MESSAGE:-}"
+DIR="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+. "\$DIR/../lib/plugin.bash"
+
+# shellcheck disable=SC2034  # consumed by helpers in lib/plugin.bash
+PLUGIN_PREFIX="${PREFIX}"
+
+message="\$(plugin_read_config MESSAGE "")"
 if [[ -z "\$message" ]]; then
   echo "+++ :boom: ${NAME} plugin: 'message' is required" >&2
   exit 1
@@ -120,6 +128,47 @@ fi
 
 echo "\$message"
 HOOK
+# Reusable BUILDKITE_PLUGIN_* helpers (from docker-compose-buildkite-plugin).
+cat > "$TARGET/lib/plugin.bash" <<'LIB'
+#!/bin/bash
+# Reusable helpers for reading BUILDKITE_PLUGIN_* config. Set PLUGIN_PREFIX
+# (e.g. BUILDKITE_PLUGIN_MY_PLUGIN) before calling.
+
+plugin_read_config() {
+  local var="${PLUGIN_PREFIX}_${1}"
+  local default="${2:-}"
+  echo "${!var:-$default}"
+}
+
+plugin_config_exists() {
+  local var="${PLUGIN_PREFIX}_${1}"
+  [[ -n "${!var+x}" ]]
+}
+
+prefix_read_list() {
+  local prefix="$1"
+  local parameter="${prefix}_0"
+  if [[ -n "${!parameter:-}" ]]; then
+    local i=0
+    parameter="${prefix}_${i}"
+    while [[ -n "${!parameter:-}" ]]; do
+      echo "${!parameter}"
+      i=$((i + 1))
+      parameter="${prefix}_${i}"
+    done
+  elif [[ -n "${!prefix:-}" ]]; then
+    echo "${!prefix}"
+  fi
+}
+
+plugin_read_list() { prefix_read_list "${PLUGIN_PREFIX}_$1"; }
+
+in_array() {
+  local e
+  for e in "${@:2}"; do [[ "$e" == "$1" ]] && return 0; done
+  return 1
+}
+LIB
 elif [[ "$STYLE" == "docker" ]]; then
 cat > "$TARGET/hooks/command" <<HOOK
 #!/bin/bash

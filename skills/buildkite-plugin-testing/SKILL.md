@@ -92,10 +92,51 @@ EOF
 teardown() { rm -rf "${STUB_DIR:-}"; }
 ```
 
-For richer stubs (asserting exact argument sequences), the community
-`bats-mock` / `plugin.bats` helpers from `buildkite/plugin-tester` provide
-`stub`/`unstub`. Use them when you must assert *how* a command was called, not
-just that it was.
+### Richer stubbing with `bats-mock` + `bats-assert` (the standard pattern)
+
+The `buildkite/plugin-tester` image bundles `bats-support`, `bats-assert`, and
+`bats-mock`, exposed via `${BATS_PLUGIN_PATH}/load.bash`. This is how mature
+plugins (e.g. `docker-compose-buildkite-plugin`) test — `stub`/`unstub` assert
+the *exact* commands and arguments, in sequence:
+
+```bash
+#!/usr/bin/env bats
+
+load "${BATS_PLUGIN_PATH}/load.bash"   # bats-support + bats-assert + bats-mock
+load '../lib/plugin.bash'
+
+setup() {
+  export BUILDKITE_PLUGIN_MY_PLUGIN_IMAGE="alpine:3"
+  export BUILDKITE_COMMAND="echo hello"
+}
+
+@test "runs docker with the expected args" {
+  # Each line is one expected invocation: "args : command-to-run-as-the-stub"
+  stub docker \
+    "run --rm alpine:3 /bin/sh -e -c 'echo hello' : echo ran-it"
+
+  run "$PWD/hooks/command"
+
+  assert_success
+  assert_output --partial "ran-it"
+
+  unstub docker          # also FAILS the test if the stub wasn't called as specified
+}
+```
+
+Key points:
+- `stub <cmd> "<expected-args> : <stub-body>"` — multiple strings = multiple
+  expected calls, matched in order.
+- `unstub <cmd>` verifies every expected call happened (and no more). Always
+  `unstub` what you `stub`.
+- `assert_success` / `assert_failure` / `assert_output --partial "..."` /
+  `refute_output` read better than raw `[ ]` checks.
+- Use `stub`/`unstub` when you must assert *how* a command was called; use the
+  simple PATH-stub (above) or plain `[ ]` checks for output-only assertions.
+
+> These tests require the tester image (or a local install of the bats helper
+> libs). Pure-logic tests (e.g. `lib/plugin.bash` helpers) need none and run
+> under plain `bats` — keep those separate so they're trivially runnable.
 
 ## CI: the plugin's own `.buildkite/pipeline.yml`
 

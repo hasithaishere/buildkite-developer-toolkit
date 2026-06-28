@@ -1,12 +1,20 @@
 #!/bin/bash
 set -euo pipefail
 
-# Plugin config arrives as env vars: BUILDKITE_PLUGIN_<REPO_NAME>_<PROPERTY>.
-# This template assumes the repo is named "example-bash-buildkite-plugin",
-# so the prefix is BUILDKITE_PLUGIN_EXAMPLE_BASH_.
-message="${BUILDKITE_PLUGIN_EXAMPLE_BASH_MESSAGE:-}"
-prefix="${BUILDKITE_PLUGIN_EXAMPLE_BASH_PREFIX:-[example]}"
-uppercase="${BUILDKITE_PLUGIN_EXAMPLE_BASH_UPPERCASE:-false}"
+# Resolve this hook's dir and source shared helpers (the lib/ pattern from
+# mature plugins like docker-compose-buildkite-plugin).
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+. "$DIR/../lib/plugin.bash"
+
+# Config arrives as BUILDKITE_PLUGIN_<REPO_NAME>_<PROPERTY>. This template
+# assumes the repo is "example-bash-buildkite-plugin" -> prefix EXAMPLE_BASH.
+# shellcheck disable=SC2034  # consumed by helpers in lib/plugin.bash
+PLUGIN_PREFIX="BUILDKITE_PLUGIN_EXAMPLE_BASH"
+
+message="$(plugin_read_config MESSAGE "")"
+prefix="$(plugin_read_config PREFIX "[example]")"
+uppercase="$(plugin_read_config UPPERCASE "false")"
 
 # Validate required settings (required: in plugin.yml is advisory; enforce here).
 if [[ -z "$message" ]]; then
