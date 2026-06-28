@@ -20,7 +20,7 @@ jobs:
     name: lint · test · self-scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4 # TODO: pin to a commit SHA (Dependabot manages)
+      - uses: actions/checkout@v7 # TODO: pin to a commit SHA (Dependabot manages)
 
       - name: Install shellcheck + bats
         run: sudo apt-get update && sudo apt-get install -y shellcheck bats
