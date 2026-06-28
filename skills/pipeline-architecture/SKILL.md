@@ -76,7 +76,16 @@ concurrency, and conditionals.
 5. **Handle secrets** with the `pipeline-security` skill — never inline secrets.
 6. **Validate** with `--dry-run`, then commit.
 
+## Setting up from scratch (secure by default)
+For a new pipeline, follow `reference/secure-setup-guide.md` — a 10-step,
+secure-and-optimised setup walkthrough (lean dynamic upload → DAG → queues →
+pinned plugins → OIDC secrets → fork-PR safety → caching/matrix → deploy
+protection → agent hardening → validate+scan in CI), with a checklist. Start from
+`templates/secure-starter-pipeline.yml`.
+
 ## Templates
+- `templates/secure-starter-pipeline.yml` — secure-by-default starter (pinned,
+  queue-isolated, OIDC deploy, approval + concurrency); passes `scan-pipeline.sh`.
 - `templates/static-pipeline.yml` — annotated DAG with groups, matrix, retries,
   concurrency, conditionals, queues.
 - `templates/dynamic-pipeline.sh` — generate steps at runtime and upload.

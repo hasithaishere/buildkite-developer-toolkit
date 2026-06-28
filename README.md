@@ -17,7 +17,7 @@ documentation search and (optionally) the live Buildkite MCP server.
 | `buildkite-plugin-dev` | Plugin devs | Env-var mapping, hook architecture/order, `plugin.yml` schema; Bash (with reusable `lib/plugin.bash` helpers + `commands/` structure), Docker, **and** compiled-Go (downloader-shim + GoReleaser) plugin templates; advanced plugin.yml patterns; command-builder, stateful restore/save + pluggable-backend patterns, `buildkite-agent` CLI (annotations/artifacts/meta-data), containerized-tool packaging, and registry-auth/credential plugins (`--password-stdin`, OIDC→ECR). |
 | `buildkite-plugin-testing` | Plugin devs | Bats tests, `plugin-tester`/`plugin-linter`, shellcheck, command stubbing, plugin CI. |
 | `buildkite-plugin-security` | Plugin devs | **Security audit + scanner** for plugin code: injection, secret leakage, supply chain, privilege, TLS — runs `scan-plugin.sh` + shellcheck/hadolint/gitleaks/gosec/govulncheck/trivy. |
-| `pipeline-architecture` | DevOps | Dynamic pipelines, DAGs (`depends_on`/`key`), matrix, groups, retries, concurrency, queues; **validation with `--dry-run`**. |
+| `pipeline-architecture` | DevOps | Dynamic pipelines, DAGs (`depends_on`/`key`), matrix, groups, retries, concurrency, queues; **validation with `--dry-run`**; a secure-by-default **setup guide** + starter. |
 | `pipeline-security` | DevOps | **Security audit + scanner** for pipelines/agents: secrets, OIDC, plugin pinning, agent-hook controls (`pre-bootstrap`/allowed-plugins/signed pipelines), untrusted-PR safety — runs `scan-pipeline.sh` + gitleaks. |
 | `buildkite-mcp-debugging` | Both | Inspect live builds/logs via the Buildkite MCP server; real-time docs verification. |
 

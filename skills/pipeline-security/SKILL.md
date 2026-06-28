@@ -80,6 +80,10 @@ This is the strongest lever and can't be bypassed by pipeline authors:
   *repo hooks* (`.buildkite/hooks/*`) and *plugin hooks* execute code influenced
   by the repo/PR — untrusted on fork builds.
 
+**Runnable, tested examples** are in `templates/agent-hooks/` (a `pre-bootstrap`
+repo/command/plugin allow-list gate and an `environment` allow-list gate, with
+bats tests). Full guidance + a self-check in `reference/agent-hooks-security.md`.
+
 ## 4. Untrusted (fork / public PR) builds
 - Don't expose secrets/OIDC to fork PR builds; gate secret-using steps with `if:`
   excluding third-party PRs, or run them on a separate cluster/queue with no

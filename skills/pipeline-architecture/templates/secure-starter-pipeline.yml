@@ -1,0 +1,60 @@
+# Secure-by-default starter pipeline. Pair with reference/secure-setup-guide.md.
+# Validate:  buildkite-agent pipeline upload .buildkite/pipeline.yml --dry-run
+# Scan:      bash skills/pipeline-security/scripts/scan-pipeline.sh .
+#
+# Notes:
+#   * All plugins are PINNED to a tag (replace with current stable tags / SHAs).
+#   * No secrets inline — production deploy uses OIDC (see the deploy step).
+#   * Trust isolated by queue; deploy gated by approval + concurrency.
+steps:
+  - label: ":hammer: build"
+    key: "build"
+    command: "make build"
+    agents: { queue: "build" }
+    artifact_paths:
+      - "dist/**/*"
+    timeout_in_minutes: 20
+
+  - group: ":test_tube: tests"
+    key: "tests"
+    depends_on: "build"
+    steps:
+      - label: ":test_tube: unit {{matrix.version}}"
+        command: "make test"
+        matrix:
+          setup:
+            version: ["20", "22"]
+        agents: { queue: "test" }
+        timeout_in_minutes: 15
+        retry:
+          automatic:
+            - exit_status: -1   # agent lost
+              limit: 2
+
+  - label: ":lock: security scan"
+    key: "security"
+    depends_on: "build"
+    command: "bash ci/security-scan.sh"
+    agents: { queue: "test" }
+    soft_fail:
+      - exit_status: 1
+
+  - block: ":rocket: Deploy to production?"
+    key: "approve-prod"
+    depends_on:
+      - "tests"
+      - "security"
+    branches: "main"
+
+  - label: ":rocket: deploy prod"
+    key: "deploy"
+    depends_on: "approve-prod"
+    branches: "main"
+    # OIDC: mint a short-lived token and exchange it — no stored secret.
+    command: |
+      OIDC=$(buildkite-agent oidc request-token --audience sts.amazonaws.com)
+      ci/deploy.sh "$OIDC"
+    agents: { queue: "deploy" }
+    concurrency: 1
+    concurrency_group: "myapp/deploy-prod"
+    timeout_in_minutes: 30
