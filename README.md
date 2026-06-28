@@ -14,7 +14,7 @@ documentation search and (optionally) the live Buildkite MCP server.
 | Skill | For | What it does |
 |-------|-----|--------------|
 | `buildkite-plugin-bootstrap` | Plugin devs | Scaffolds a complete new plugin repo (plugin.yml, hooks, tests, CI) via an executable generator — **Bash, Docker, or Go** style. |
-| `buildkite-plugin-dev` | Plugin devs | Env-var mapping, hook architecture/order, `plugin.yml` schema; Bash (with reusable `lib/plugin.bash` helpers + `commands/` structure), Docker, **and** compiled-Go (downloader-shim + GoReleaser) plugin templates; advanced plugin.yml patterns; command-builder, and stateful restore/save + pluggable-backend patterns. |
+| `buildkite-plugin-dev` | Plugin devs | Env-var mapping, hook architecture/order, `plugin.yml` schema; Bash (with reusable `lib/plugin.bash` helpers + `commands/` structure), Docker, **and** compiled-Go (downloader-shim + GoReleaser) plugin templates; advanced plugin.yml patterns; command-builder, stateful restore/save + pluggable-backend patterns, `buildkite-agent` CLI (annotations/artifacts/meta-data), and containerized-tool packaging. |
 | `buildkite-plugin-testing` | Plugin devs | Bats tests, `plugin-tester`/`plugin-linter`, shellcheck, command stubbing, plugin CI. |
 | `pipeline-architecture` | DevOps | Dynamic pipelines, DAGs (`depends_on`/`key`), matrix, groups, retries, concurrency, queues; **validation with `--dry-run`**. |
 | `pipeline-security` | DevOps | Secrets handling, OIDC federation, plugin pinning, agent hardening, untrusted-PR safety. |
