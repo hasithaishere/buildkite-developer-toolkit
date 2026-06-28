@@ -54,7 +54,7 @@ jobs:
       - name: Cache Trivy DB
         # Avoids re-downloading the ~100MB vuln DB each run and the intermittent
         # registry rate-limit failures that causes.
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/trivy
           key: trivy-db-${{ github.run_id }}
