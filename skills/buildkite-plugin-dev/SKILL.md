@@ -123,5 +123,8 @@ they reflect how the Buildkite agent actually loads and runs plugins.
 - `reference/building-commands.md` — the `args+=()` command builder, the
   `is_true` boolean convention, mutual-exclusivity checks, and UID/GID + env
   propagation, distilled from docker-buildkite-plugin.
+- `reference/stateful-and-backend-plugins.md` — two-phase restore/save
+  lifecycle, pluggable storage backends, and cache-key templating + restore-key
+  fallback, distilled from cache-buildkite-plugin.
 - `reference/compiled-binary-plugins.md` — the Go downloader-shim + GoReleaser
   pattern, distilled from production plugins like monorepo-diff.

@@ -22,6 +22,17 @@ configuration:
 The agent flattens both forms into `BUILDKITE_PLUGIN_<NAME>_ENV_*` — handle both
 shapes in code (array → `_0`,`_1`; object → `_<KEY>`).
 
+For the common **scalar-or-list** case, JSON Schema's type-array shorthand is
+terser than `oneOf` and is what cache-buildkite-plugin uses throughout:
+```yaml
+    restore-keys:
+      type: [string, array]      # accept one key or many
+    paths:
+      type: [string, array]
+    compress:
+      type: [number, boolean]    # level 0-9, or just on/off
+```
+
 Real examples from `docker-buildkite-plugin`: `mount-ssh-agent` accepts a
 **boolean or string** (enable, or a specific socket path), and `shell` accepts a
 **boolean or array** (disable, or a custom shell + args). Model these with
