@@ -28,6 +28,9 @@ jobs:
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks lists PR commits on pull_request events
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,14 +48,20 @@ jobs:
       security-events: write # upload SARIF
     steps:
       - uses: actions/checkout@v4
-      - name: Trivy filesystem scan
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: fs
-          scanners: vuln,secret,misconfig
-          format: sarif
-          output: trivy.sarif
-          severity: CRITICAL,HIGH
+      - name: Install Trivy (official apt repo, signed)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget gnupg
+          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key \
+            | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" \
+            | sudo tee /etc/apt/sources.list.d/trivy.list
+          sudo apt-get update
+          sudo apt-get install -y trivy
+      - name: Trivy filesystem scan (SARIF, informational)
+        run: |
+          trivy fs --scanners vuln,secret,misconfig \
+            --severity CRITICAL,HIGH --format sarif --output trivy.sarif .
       - name: Upload SARIF
         if: ${{ !github.event.pull_request.head.repo.fork }}
         uses: github/codeql-action/upload-sarif@v3
@@ -77,7 +86,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.21"
+          go-version: stable # scan against a current, patched stdlib
       - name: govulncheck + gosec (go-plugin template)
         working-directory: skills/buildkite-plugin-dev/templates/go-plugin
         run: |
