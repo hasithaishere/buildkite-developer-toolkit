@@ -1,5 +1,9 @@
 # 🛠️ Buildkite Developer Toolkit
 
+[![CI](https://github.com/hasithaishere/buildkite-developer-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/hasithaishere/buildkite-developer-toolkit/actions/workflows/ci.yml)
+[![Security](https://github.com/hasithaishere/buildkite-developer-toolkit/actions/workflows/security.yml/badge.svg)](https://github.com/hasithaishere/buildkite-developer-toolkit/actions/workflows/security.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 > A production-grade **Claude Code plugin** that turns Claude into an expert
 > Buildkite engineer — for building **custom plugins** and for designing,
 > securing, and debugging **CI/CD pipelines**.
@@ -25,6 +29,7 @@ scanners.
 - [Security](#security)
 - [Live debugging with MCP](#live-debugging-with-mcp)
 - [Patterns captured](#patterns-captured)
+- [CI & security automation](#ci--security-automation)
 - [Accuracy & verification](#accuracy--verification)
 - [Repository layout](#repository-layout)
 - [License](#license)
@@ -287,6 +292,37 @@ plugins — each contributing a distinct archetype:
 | `docker-login` + `ecr` | registry auth: env-hook login, `--password-stdin`, OIDC→ECR | `auth-and-registry-plugins` |
 
 ---
+
+## CI & security automation
+
+Two hardened GitHub Actions workflows run on every push/PR and on a weekly
+schedule (`.github/workflows/`):
+
+```mermaid
+flowchart LR
+  subgraph CI["ci.yml — quality gate"]
+    L["shellcheck"] --- B["bats + go test"] --- D["dogfood scan-*.sh<br/>(fail on HIGH)"]
+  end
+  subgraph SEC["security.yml — security analysis"]
+    GL["gitleaks (secrets)"] --- TR["trivy fs → SARIF"] --- HD["hadolint"] --- GO["gosec + govulncheck"] --- TK["toolkit scanners"]
+  end
+  TR --> TAB["GitHub Security tab<br/>(code scanning)"]
+```
+
+Hardening applied: **least-privilege `permissions`** (read-only by default;
+`security-events: write` only where SARIF is uploaded), **fork-PR-safe** SARIF
+uploads, `concurrency` cancellation, weekly `schedule`, and **Dependabot**
+(`.github/dependabot.yml`) for GitHub Actions + the Go module.
+
+**Recommended to also enable in repo settings** (one-click, no code):
+- **CodeQL default setup** (Security → Code scanning) — SAST for the Go template.
+- **Secret scanning + push protection** (Security settings).
+- **OpenSSF Scorecard** action for supply-chain posture, if desired.
+- Branch protection requiring the CI + Security checks before merge.
+
+> Best practice for maximum hardening: pin third-party actions to a full commit
+> SHA (the workflows use stable tags + Dependabot, which can migrate them to
+> SHAs).
 
 ## Accuracy & verification
 

@@ -1,0 +1,76 @@
+# Functional CI: lint, test, and dogfood the toolkit's own security scanners.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: this workflow only needs to read the repo.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-test-scan:
+    name: lint · test · self-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4 # TODO: pin to a commit SHA (Dependabot manages)
+
+      - name: Install shellcheck + bats
+        run: sudo apt-get update && sudo apt-get install -y shellcheck bats
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.21"
+
+      - name: ShellCheck all shell
+        run: |
+          mapfile -t files < <(find skills \
+            -path '*/hooks/*' -o -name '*.sh' -o -name '*.bash' \
+            -o -path '*/bin/*' \
+            -o -path '*/agent-hooks/pre-bootstrap' \
+            -o -path '*/agent-hooks/environment')
+          printf 'Checking %d files\n' "${#files[@]}"
+          shellcheck -s bash "${files[@]}"
+
+      - name: Bats (all template suites)
+        run: |
+          for tests in $(find skills -type d -name tests); do
+            suite="$(dirname "$tests")"
+            echo "--- bats: $suite"
+            ( cd "$suite" && bats tests/ )
+          done
+
+      - name: Go template (vet + test)
+        working-directory: skills/buildkite-plugin-dev/templates/go-plugin
+        run: |
+          go vet ./...
+          go test ./...
+          test -z "$(gofmt -l .)" || { echo 'gofmt issues'; gofmt -l .; exit 1; }
+
+      - name: Dogfood — scan every plugin template (fail on HIGH)
+        run: |
+          for d in skills/buildkite-plugin-dev/templates/*/; do
+            echo "=== $d"
+            bash skills/buildkite-plugin-security/scripts/scan-plugin.sh "$d"
+          done
+
+      - name: Dogfood — scan pipeline YAML (fail on HIGH)
+        run: bash skills/pipeline-security/scripts/scan-pipeline.sh .
+
+      - name: Validate manifests + YAML
+        run: |
+          python3 - <<'PY'
+          import json, glob, yaml, sys
+          for f in ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', '.mcp.json.example']:
+              json.load(open(f)); print('json ok', f)
+          for f in glob.glob('skills/**/*.yml', recursive=True) + glob.glob('skills/**/*.yaml', recursive=True):
+              list(yaml.safe_load_all(open(f))); print('yaml ok', f)
+          PY
