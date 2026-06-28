@@ -1,0 +1,34 @@
+name: Example Docker
+description: Runs the step command inside a configurable container image.
+author: https://github.com/your-org
+requirements:
+  - bash
+  - docker
+configuration:
+  properties:
+    image:
+      type: string
+      description: Container image to run the command in.
+    workdir:
+      type: string
+      description: Working directory inside the container.
+      default: /workdir
+    user:
+      type: string
+      description: Run as this user (mutually exclusive with propagate-uid-gid).
+    propagate-uid-gid:
+      type: boolean
+      description: Run as the host agent's uid:gid so created files aren't root-owned.
+      default: false
+    tty:
+      type: boolean
+      description: Allocate a TTY (off by default; CI has no terminal).
+      default: false
+    environment:
+      type: array
+      description: Extra environment variables to pass through (NAME or NAME=value).
+      items:
+        type: string
+  required:
+    - image
+  additionalProperties: false

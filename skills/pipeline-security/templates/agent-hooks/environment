@@ -1,0 +1,19 @@
+#!/bin/bash
+# Agent environment hook — belt-and-suspenders plugin allow-list.
+#
+# Install in the agent's hooks-path. By this phase BUILDKITE_PLUGINS is exported,
+# so we can re-check the allow-list (defence in depth alongside pre-bootstrap).
+# Reject the job by exiting non-zero if a disallowed plugin is requested.
+set -euo pipefail
+
+ALLOWED_PLUGINS_RE="${ALLOWED_PLUGINS_RE:-(^|/)(my-org|buildkite-plugins)/}"
+plugins="${BUILDKITE_PLUGINS:-}"
+[[ -z "$plugins" ]] && exit 0
+
+while IFS= read -r src; do
+  [[ -z "$src" ]] && continue
+  [[ "$src" =~ $ALLOWED_PLUGINS_RE ]] || {
+    echo "+++ :no_entry: plugin not allow-listed: $src" >&2
+    exit 1
+  }
+done < <(grep -oE '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' <<< "$plugins" | sort -u)

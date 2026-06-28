@@ -1,0 +1,17 @@
+# Keep GitHub Actions and the Go template's module patched.
+# Dependabot also helps migrate action tags to pinned commit SHAs over time.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "security"]
+
+  - package-ecosystem: gomod
+    directory: "/skills/buildkite-plugin-dev/templates/go-plugin"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "security"]

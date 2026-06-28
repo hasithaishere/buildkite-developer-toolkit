@@ -1,0 +1,11 @@
+services:
+  tests:
+    image: buildkite/plugin-tester:latest
+    volumes:
+      - ".:/plugin:ro"
+
+  lint:
+    image: buildkite/plugin-linter:latest
+    command: ["--id", "your-org/example-docker"]
+    volumes:
+      - ".:/plugin:ro"

@@ -1,0 +1,131 @@
+# Security analysis: secrets, filesystem/IaC, Dockerfiles, and Go supply chain.
+# Findings are uploaded to the GitHub Security tab (code scanning) as SARIF.
+#
+# Hardening notes:
+#   * Default token is read-only; only the SARIF-upload jobs request
+#     `security-events: write`.
+#   * SARIF upload is skipped on fork PRs (their token can't write code scanning).
+#   * Third-party actions use stable tags. For max hardening, pin them to full
+#     commit SHAs — easiest with a tool, e.g.  `pinact run`  or  `ratchet pin
+#     .github/workflows/*.yml`  — then Dependabot (.github/dependabot.yml) keeps
+#     the pinned SHAs current.
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # weekly Monday 06:00 UTC — catch new CVEs / drift
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks lists PR commits on pull_request events
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history so gitleaks scans past commits
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # GITLEAKS_LICENSE only required for GitHub Organisation accounts.
+
+  filesystem:
+    name: Filesystem scan (trivy)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload SARIF to code scanning
+      actions: read # upload-sarif reads workflow-run metadata
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Trivy DB
+        # Avoids re-downloading the ~100MB vuln DB each run and the intermittent
+        # registry rate-limit failures that causes.
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: |
+            trivy-db-
+      - name: Install Trivy (official apt repo, signed)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget gnupg
+          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key \
+            | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" \
+            | sudo tee /etc/apt/sources.list.d/trivy.list
+          sudo apt-get update
+          sudo apt-get install -y trivy
+      - name: Trivy filesystem scan
+        run: |
+          # Human-readable table in the log (always visible to reviewers)...
+          trivy fs --scanners vuln,secret,misconfig --severity CRITICAL,HIGH .
+          # ...and SARIF for the Security tab (uploaded best-effort below).
+          trivy fs --scanners vuln,secret,misconfig \
+            --severity CRITICAL,HIGH --format sarif --output trivy.sarif .
+      # Best-effort: requires "Code scanning" to be enabled in repo Settings →
+      # Security. If it isn't (or on fork PRs), this is skipped/soft-failed so CI
+      # stays green; results appear in the Security tab once code scanning is on.
+      - name: Upload SARIF to code scanning
+        if: ${{ !github.event.pull_request.head.repo.fork }}
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy.sarif
+          category: trivy
+
+  dockerfiles:
+    name: Dockerfile lint (hadolint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run hadolint on every Dockerfile
+        run: |
+          docker run --rm -i hadolint/hadolint:latest hadolint --no-fail - \
+            < skills/buildkite-plugin-dev/templates/containerized-tool-plugin/Dockerfile
+
+  go-supply-chain:
+    name: Go SAST + vulns (gosec, govulncheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable # scan against a current, patched stdlib
+          cache-dependency-path: skills/buildkite-plugin-dev/templates/go-plugin/go.mod
+      - name: govulncheck + gosec (go-plugin template)
+        working-directory: skills/buildkite-plugin-dev/templates/go-plugin
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          "$(go env GOPATH)/bin/govulncheck" ./...
+          go install github.com/securego/gosec/v2/cmd/gosec@latest
+          "$(go env GOPATH)/bin/gosec" ./...
+
+  toolkit-scanners:
+    name: Buildkite-specific scanners (dogfood)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shellcheck (richer scanner output)
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: scan-plugin.sh on each template (fail on HIGH)
+        run: |
+          for d in skills/buildkite-plugin-dev/templates/*/; do
+            bash skills/buildkite-plugin-security/scripts/scan-plugin.sh "$d"
+          done
+      - name: scan-pipeline.sh on the repo (fail on HIGH)
+        run: bash skills/pipeline-security/scripts/scan-pipeline.sh .

@@ -1,0 +1,50 @@
+#!/bin/bash
+# Agent pre-bootstrap hook — a SECURITY GATE.
+#
+# Install in the agent's hooks-path (NOT in a repo). It runs before any source
+# is checked out and before env vars are loaded, and can REJECT a job by exiting
+# non-zero. Because it lives on the agent, pipeline authors cannot override it.
+#
+# It inspects the PROPOSED job env via $BUILDKITE_ENV_FILE. IMPORTANT: parse that
+# file — do NOT `source` it, or attacker-influenced values would execute here.
+#
+# Allow-lists are overridable via env so you can configure per fleet.
+set -euo pipefail
+
+ALLOWED_REPOS_RE="${ALLOWED_REPOS_RE:-^(git@github\.com:|https://github\.com/)my-org/}"
+ALLOWED_PLUGINS_RE="${ALLOWED_PLUGINS_RE:-(^|/)(my-org|buildkite-plugins)/}"
+
+env_file="${BUILDKITE_ENV_FILE:-}"
+
+# Safely read one proposed variable (no execution of the file).
+# Always returns 0 — a missing var is normal, not an error.
+get() {
+  [[ -n "$env_file" && -f "$env_file" ]] || return 0
+  grep -E "^$1=" "$env_file" 2>/dev/null | head -n1 | cut -d= -f2- || true
+}
+
+reject() { echo "+++ :no_entry: pre-bootstrap rejected job: $1" >&2; exit 1; }
+
+repo="$(get BUILDKITE_REPO)"
+plugins="$(get BUILDKITE_PLUGINS)"
+command="$(get BUILDKITE_COMMAND)"
+
+# 1) Repository allow-list.
+if [[ -n "$repo" ]] && ! [[ "$repo" =~ $ALLOWED_REPOS_RE ]]; then
+  reject "repository not allow-listed: $repo"
+fi
+
+# 2) Plugin allow-list (BUILDKITE_PLUGINS is JSON; extract each org/name source).
+if [[ -n "$plugins" ]]; then
+  while IFS= read -r src; do
+    [[ -z "$src" ]] && continue
+    [[ "$src" =~ $ALLOWED_PLUGINS_RE ]] || reject "plugin not allow-listed: $src"
+  done < <(grep -oE '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+' <<< "$plugins" | sort -u)
+fi
+
+# 3) Block a few obviously dangerous command shapes (extend as needed).
+case "$command" in
+  *"rm -rf /"*) reject "blocked dangerous command pattern" ;;
+esac
+
+echo "pre-bootstrap: job passed policy checks"
