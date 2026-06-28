@@ -38,6 +38,10 @@ long-lived static credentials.
   from agent 3.104.0, OIDC tokens) — but treat redaction as a backstop, not a
   primary control.
 
+> Writing a **credential/registry-login plugin** (docker-login / ecr style)?
+> See the `buildkite-plugin-dev` skill's `reference/auth-and-registry-plugins.md`
+> for the `environment`-hook + `--password-stdin` + `pre-exit` logout pattern.
+
 Runtime fetch pattern (agent or repo `environment` hook):
 ```bash
 #!/bin/bash

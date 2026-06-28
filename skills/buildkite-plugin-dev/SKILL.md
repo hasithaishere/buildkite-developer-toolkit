@@ -139,5 +139,9 @@ they reflect how the Buildkite agent actually loads and runs plugins.
 - `reference/containerized-tool-plugins.md` — packaging a plugin as its own
   Docker image, and passing agent credentials in so the container can call
   `buildkite-agent`. From test-summary-plugin.
+- `reference/auth-and-registry-plugins.md` — registry-login / credential
+  plugins: the `environment` hook for auth, `--password-stdin`, env-var
+  indirection, isolated config, `pre-exit` logout, and OIDC→ECR. From
+  docker-login + ecr plugins.
 - `reference/compiled-binary-plugins.md` — the Go downloader-shim + GoReleaser
   pattern, distilled from production plugins like monorepo-diff.
