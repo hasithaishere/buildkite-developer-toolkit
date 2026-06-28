@@ -315,7 +315,9 @@ uploads, `concurrency` cancellation, weekly `schedule`, and **Dependabot**
 (`.github/dependabot.yml`) for GitHub Actions + the Go module.
 
 **Recommended to also enable in repo settings** (one-click, no code):
-- **CodeQL default setup** (Security → Code scanning) — SAST for the Go template.
+- **Code scanning** (Security → Code scanning, e.g. CodeQL default setup) — also
+  lets the Trivy SARIF appear in the Security tab. The upload is best-effort, so
+  CI stays green even before you enable it (findings still print in the job log).
 - **Secret scanning + push protection** (Security settings).
 - **OpenSSF Scorecard** action for supply-chain posture, if desired.
 - Branch protection requiring the CI + Security checks before merge.
