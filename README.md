@@ -1,7 +1,7 @@
 # 🛠️ Buildkite Developer Toolkit
 
-[![CI](https://github.com/hasithaishere/buildkite-developer-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/hasithaishere/buildkite-developer-toolkit/actions/workflows/ci.yml)
-[![Security](https://github.com/hasithaishere/buildkite-developer-toolkit/actions/workflows/security.yml/badge.svg)](https://github.com/hasithaishere/buildkite-developer-toolkit/actions/workflows/security.yml)
+[![CI](https://github.com/hasithaishere/buildkite-developer-toolkit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hasithaishere/buildkite-developer-toolkit/actions/workflows/ci.yml)
+[![Security](https://github.com/hasithaishere/buildkite-developer-toolkit/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/hasithaishere/buildkite-developer-toolkit/actions/workflows/security.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > A production-grade **Claude Code plugin** that turns Claude into an expert
