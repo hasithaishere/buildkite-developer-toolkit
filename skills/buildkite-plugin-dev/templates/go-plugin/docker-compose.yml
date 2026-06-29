@@ -1,0 +1,21 @@
+services:
+  # Go unit tests.
+  go-test:
+    image: golang:1.21
+    working_dir: /plugin
+    command: ["go", "test", "./..."]
+    volumes:
+      - ".:/plugin"
+
+  # Hook (bats) tests.
+  tests:
+    image: buildkite/plugin-tester:latest
+    volumes:
+      - ".:/plugin:ro"
+
+  # plugin.yml + README lint.
+  lint:
+    image: buildkite/plugin-linter:latest
+    command: ["--id", "your-org/example-go"]
+    volumes:
+      - ".:/plugin:ro"

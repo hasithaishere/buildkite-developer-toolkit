@@ -1,0 +1,53 @@
+# Annotated example pipeline demonstrating a clean DAG.
+# Validate with: buildkite-agent pipeline upload .buildkite/pipeline.yml --dry-run
+steps:
+  - label: ":hammer: build"
+    key: "build"
+    command: "make build"
+    agents:
+      queue: "docker"
+    artifact_paths:
+      - "dist/**/*"
+    timeout_in_minutes: 20
+
+  - group: ":test_tube: tests"
+    key: "tests"
+    depends_on: "build"
+    steps:
+      - label: ":test_tube: unit {{matrix.ruby}}"
+        command: "bin/unit"
+        matrix:
+          setup:
+            ruby: ["3.2", "3.3"]
+        agents: { queue: "default" }
+      - label: ":test_tube: integration %n"
+        command: "bin/integration"
+        parallelism: 5
+        agents: { queue: "default" }
+        retry:
+          automatic:
+            - exit_status: -1
+              limit: 2
+
+  - label: ":lock: security scan"
+    key: "security"
+    depends_on: "build"
+    command: "trivy fs ."
+    soft_fail:
+      - exit_status: 1
+    agents: { queue: "default" }
+
+  - block: ":rocket: Deploy to production?"
+    key: "approve-prod"
+    depends_on:
+      - "tests"
+      - "security"
+    branches: "main"
+
+  - label: ":rocket: deploy prod"
+    depends_on: "approve-prod"
+    command: ".buildkite/deploy.sh production"
+    branches: "main"
+    concurrency: 1
+    concurrency_group: "myapp/deploy-prod"
+    agents: { queue: "deploy" }

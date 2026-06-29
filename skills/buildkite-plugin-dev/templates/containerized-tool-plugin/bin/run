@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+
+# The plugin's actual tool — this is what gets baked into the Docker image and
+# is also runnable directly (run-without-docker). Replace this body with your
+# real logic (parse artifacts, compute a report, etc.). It demonstrates the
+# common reporting flow: build markdown and post a single annotation.
+#
+# Requires `buildkite-agent` on PATH and the agent env vars (the wrapper hook
+# passes BUILDKITE_AGENT_ACCESS_TOKEN/ENDPOINT/JOB_ID into the container).
+
+message="${BUILDKITE_PLUGIN_EXAMPLE_REPORT_MESSAGE:-No message provided}"
+
+# Example: gather artifacts a real reporter would parse (no-op if none match):
+# buildkite-agent artifact download "reports/**/*.xml" . || true
+
+printf '## :memo: Example report\n\n%s\n' "$message" \
+  | buildkite-agent annotate --style info --context example-report

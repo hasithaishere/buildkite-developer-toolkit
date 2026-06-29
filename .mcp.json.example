@@ -1,0 +1,16 @@
+{
+  "_comment": "OPTIONAL. This plugin is skills-only by default and does NOT bundle an MCP server, so no credentials ship with it. To enable live build debugging, either run the `claude mcp add` command from the README, or copy this file to .mcp.json in your project and authenticate. The remote Buildkite MCP server uses an OAuth flow on first connection.",
+  "mcpServers": {
+    "buildkite": {
+      "type": "http",
+      "url": "https://mcp.buildkite.com/mcp"
+    },
+    "buildkite-readonly": {
+      "type": "http",
+      "url": "https://mcp.buildkite.com/mcp/readonly",
+      "headers": {
+        "X-Buildkite-Toolsets": "user,pipelines,builds,agents"
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+#!/bin/bash
+set -euo pipefail
+
+# Repo assumed to be "example-docker-buildkite-plugin" -> prefix EXAMPLE_DOCKER.
+# Demonstrates the patterns used by docker-buildkite-plugin: an incremental
+# args+=() command builder, the is_true boolean convention, mutual-exclusivity
+# validation, and UID/GID propagation.
+
+is_true() { [[ "${1:-}" =~ ^(true|on|1)$ ]]; }
+
+image="${BUILDKITE_PLUGIN_EXAMPLE_DOCKER_IMAGE:-}"
+if [[ -z "$image" ]]; then
+  echo "+++ :boom: example-docker plugin: 'image' is required" >&2
+  exit 1
+fi
+
+workdir="${BUILDKITE_PLUGIN_EXAMPLE_DOCKER_WORKDIR:-/workdir}"
+user="${BUILDKITE_PLUGIN_EXAMPLE_DOCKER_USER:-}"
+propagate_uid_gid="${BUILDKITE_PLUGIN_EXAMPLE_DOCKER_PROPAGATE_UID_GID:-false}"
+
+# Validate mutually-exclusive options before doing any work.
+if [[ -n "$user" ]] && is_true "$propagate_uid_gid"; then
+  echo "+++ :boom: example-docker plugin: set either 'user' or 'propagate-uid-gid', not both" >&2
+  exit 1
+fi
+
+# Build the `docker run` invocation incrementally — safe with spaces/empties.
+args=( run --rm )
+args+=( --volume "${BUILDKITE_BUILD_CHECKOUT_PATH:-$PWD}:${workdir}" --workdir "$workdir" )
+
+if is_true "$propagate_uid_gid"; then
+  args+=( --user "$(id -u):$(id -g)" )
+elif [[ -n "$user" ]]; then
+  args+=( --user "$user" )
+fi
+
+# TTY off by default (CI has no terminal); opt in with tty: true.
+if is_true "${BUILDKITE_PLUGIN_EXAMPLE_DOCKER_TTY:-false}"; then
+  args+=( --tty )
+fi
+
+# Append each environment array entry (ENVIRONMENT_0, _1, ...).
+i=0
+while true; do
+  var="BUILDKITE_PLUGIN_EXAMPLE_DOCKER_ENVIRONMENT_${i}"
+  [[ -n "${!var+x}" ]] || break
+  args+=( --env "${!var}" )
+  i=$((i + 1))
+done
+
+echo "--- :docker: Running command in ${image}"
+exec docker "${args[@]}" "${image}" /bin/sh -c "${BUILDKITE_COMMAND}"

@@ -1,0 +1,21 @@
+name: Example Bash
+description: Runs a message echo with a configurable prefix and optional uppercase.
+author: https://github.com/your-org
+requirements:
+  - bash
+configuration:
+  properties:
+    message:
+      type: string
+      description: The message to print.
+    prefix:
+      type: string
+      description: Text prepended to the message.
+      default: "[example]"
+    uppercase:
+      type: boolean
+      description: Print the message in uppercase.
+      default: false
+  required:
+    - message
+  additionalProperties: false

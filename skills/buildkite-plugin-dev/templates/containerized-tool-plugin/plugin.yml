@@ -1,0 +1,22 @@
+name: Example Report
+description: Posts a build annotation; the plugin is packaged as a Docker image.
+author: https://github.com/your-org
+requirements:
+  - bash
+configuration:
+  properties:
+    message:
+      type: string
+      description: Text to include in the annotation.
+    image:
+      type: string
+      description: Override the packaged image (defaults to the released version).
+    fail-on-error:
+      type: boolean
+      description: Fail the build if the tool errors. Reporting plugins default to false.
+      default: false
+    run-without-docker:
+      type: boolean
+      description: Run bin/run directly instead of via Docker (agents without Docker).
+      default: false
+  additionalProperties: false

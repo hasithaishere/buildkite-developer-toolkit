@@ -1,0 +1,20 @@
+# CI for the plugin itself. Place at .buildkite/pipeline.yml in the plugin repo.
+steps:
+  - label: ":bash: shellcheck"
+    plugins:
+      - shellcheck#v1.3.0:
+          files:
+            - hooks/**
+            - lib/**
+
+  - label: ":sparkles: lint plugin"
+    plugins:
+      - plugin-linter#v3.3.0:
+          id: your-org/example-bash
+
+  - label: ":bats: tests"
+    command: bats tests/
+    plugins:
+      - docker#v5.11.0:
+          image: "buildkite/plugin-tester:latest"
+          mount-checkout: true

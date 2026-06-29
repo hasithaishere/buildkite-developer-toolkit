@@ -1,0 +1,41 @@
+# GoReleaser v2 config. Cross-compile the plugin binary and publish to GitHub
+# releases so the hooks/command shim can download the right one per OS/arch.
+#   goreleaser release --clean        # on a tag, in CI
+#   goreleaser build --snapshot --clean   # local test build
+version: 2
+
+project_name: example-go-buildkite-plugin
+
+builds:
+  - env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, freebsd, netbsd, openbsd]
+    goarch: [amd64, arm64, ppc64le, "386"]
+    ignore:
+      - goos: darwin
+        goarch: "386"
+      - goos: darwin
+        goarch: ppc64le
+    # Name the output so the shim can find it: <project>_<os>_<arch>
+    binary: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    no_unique_dist_dir: true
+
+archives:
+  # "binary" format = ship the raw binary, not a tarball, so the shim can
+  # download a single file by name.
+  - formats: [binary]
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"

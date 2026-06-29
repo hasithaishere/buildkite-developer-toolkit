@@ -1,0 +1,22 @@
+{
+  "name": "buildkite-developer-toolkit",
+  "displayName": "Buildkite Developer Toolkit",
+  "version": "1.0.0",
+  "description": "Skills for engineering custom Buildkite plugins and designing scalable, secure, dynamic pipelines. For plugin developers and DevOps/platform engineers.",
+  "author": {
+    "name": "Hasitha",
+    "email": "hasithaishere@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/hasithaishere/buildkite-developer-toolkit",
+  "repository": "https://github.com/hasithaishere/buildkite-developer-toolkit",
+  "license": "MIT",
+  "keywords": [
+    "buildkite",
+    "ci-cd",
+    "pipeline-as-code",
+    "buildkite-plugin",
+    "devops",
+    "bats",
+    "dynamic-pipelines"
+  ]
+}

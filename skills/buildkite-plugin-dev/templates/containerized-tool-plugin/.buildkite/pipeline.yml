@@ -1,0 +1,19 @@
+steps:
+  - label: ":bash: shellcheck"
+    plugins:
+      - shellcheck#v1.3.0:
+          files:
+            - hooks/**
+            - bin/**
+  - label: ":sparkles: lint plugin"
+    plugins:
+      - plugin-linter#v3.3.0:
+          id: your-org/example-report
+  - label: ":bats: tests"
+    command: bats tests/
+    plugins:
+      - docker#v5.11.0:
+          image: "buildkite/plugin-tester:latest"
+          mount-checkout: true
+  - label: ":docker: build image"
+    command: docker build -t your-org/example-report-buildkite-plugin:dev .
